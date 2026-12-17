@@ -513,7 +513,7 @@ async function boot(){
   if(db){
     DB=db;S.mode='cloud';startSubs();
     setTimeout(()=>{if(!ready()){S.slow=true;chrome()}},10000);
-  }else{
+  }else if(!(await cloudBoot())){
     S.mode='local';
     const d=lsGet(LS,null);
     if(d){
@@ -525,7 +525,7 @@ async function boot(){
     }
     S.loaded={products:1,trx:1,suppliers:1,staff:1,meta:1};
     changed();
-  }
+  }else changed();
 }
 function chrome(){
   const nm=S.meta.shopName||'Sahabat Jaya Motor';
@@ -539,7 +539,10 @@ function chrome(){
   else if(S.mode==='loading'){t='Memuat…';c='warn'}
   else if(S.mode==='local'){t='Mode lokal · data di browser ini';c='warn'}
   else if(!ready()&&S.slow){t='Belum tersambung ke penyimpanan';c='warn'}
-  else{t='Tersimpan otomatis';c='ok'}
+  else if(S.cloudUser&&CLOUDST&&CLOUDST.state==='offline'){t='Offline · '+CLOUDST.n+' menunggu dikirim';c='warn'}
+  else if(S.cloudUser&&CLOUDST&&CLOUDST.state==='error'){t='Gagal sinkron · '+CLOUDST.n+' menunggu';c='bad'}
+  else if(S.cloudUser&&CLOUDST&&CLOUDST.state==='sync'&&CLOUDST.n){t='Menyimpan… ('+CLOUDST.n+')';c='warn'}
+  else{t=S.cloudUser?'Tersimpan di cloud':'Tersimpan otomatis';c='ok'}
   st.className='chip '+c;st.textContent=t;
 }
 
@@ -1587,6 +1590,7 @@ VIEWS.pengaturan=function(root){
     '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="m-sadd">+ Tambah staf</button><button type="button" class="btn ghost" id="m-lockn">Kunci sekarang</button></div>'+
     '<label class="field" style="max-width:280px"><span>Kunci otomatis saat didiamkan (menit)</span><input id="m-lockm" class="input" inputmode="numeric" placeholder="0 = nonaktif" autocomplete="off"></label>'+
     '<p class="hint">Pemilik: semua menu. Manajer: kasir, produk, stok, riwayat, laporan. Kasir: kasir, daftar produk tanpa harga beli, dan nota miliknya hari ini. Pembatalan nota perlu PIN manajer atau pemilik.</p></section>'+
+  (S.cloudUser?'<section class="card"><h3>Akun cloud</h3><p class="hint" style="margin:0">Masuk sebagai <b id="m-email"></b>. Data toko tersimpan online dan terpisah dari akun lain.</p><div><button type="button" class="btn ghost" id="m-out">Keluar dari akun</button></div></section>':'')+
   '<section class="card"><h3>Perangkat ini</h3><label class="field" id="m-cashf"><span>Nama kasir (tercetak di struk, jika belum ada akun staf)</span><input id="m-cash" class="input" autocomplete="off" placeholder="mis. Rina"></label>'+
     '<h3 style="margin-top:6px">Data &amp; cadangan</h3><div class="stack" id="m-data"></div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" id="m-bk">Unduh cadangan (JSON)</button><button type="button" class="btn ghost" id="m-rs">Pulihkan dari cadangan</button><button type="button" class="btn ghost" id="m-demo" hidden>Hapus data contoh</button></div></section></div>';
@@ -1594,6 +1598,10 @@ VIEWS.pengaturan=function(root){
   g('m-name').value=M.shopName||'';g('m-addr').value=M.address||'';g('m-tel').value=M.phone||'';g('m-paper').value=String(M.paper||58);g('m-foot').value=M.footer||'';
   g('m-tax').value=M.taxRate?String(M.taxRate):'';g('m-low').value=M.lowDefault||3;g('m-neg').checked=!!M.allowNegative;g('m-cash').value=lsGet('kasir-nama','');
   g('m-lockm').value=M.lockMin==null?10:M.lockMin;
+  if(S.cloudUser){g('m-email').textContent=S.cloudUser;g('m-out').onclick=async()=>{
+    const n=(DB&&DB.pendingCount)?DB.pendingCount():0;
+    if(await ask(n?('Masih ada '+n+' perubahan yang belum terkirim ke cloud. Jika keluar sekarang, perubahan itu hilang. Tetap keluar?'):'Keluar dari akun? Anda perlu masuk lagi untuk membuka data.','Keluar',true))cloudSignOut();
+  }}
   g('m-sadd').onclick=()=>locked()?staffEditor(null):ownerSetup();
   g('m-lockn').onclick=()=>lockNow();
   g('m-staff').onclick=e=>{const b=e.target.closest('[data-sid]');if(b)staffEditor(b.dataset.sid)};
@@ -1654,6 +1662,252 @@ VIEWS.pengaturan=function(root){
   return {update(){data()}};
 };
 
+
+/* ================= CLOUD: Supabase (tanpa library tambahan) ================= */
+const CLOUD={url:'https://efrriludplbsqtvielag.supabase.co',key:'sb_publishable_AeQZteOagRL1wE3WSRdd4w_W2mZ0HBK'};
+const CS_KEY='kasir-cloud-sesi';
+let CSESS=null;          // {access_token,refresh_token,expires_at,user:{id,email}}
+let CLOUDST=null;        // {state:'ok'|'sync'|'offline'|'error',n:jumlah antrean}
+
+const cloudErr=e=>{
+  const m=String((e&&e.message)||e||'');
+  if(e&&e.name==='TypeError')return 'Tidak bisa terhubung ke internet.';
+  if(/invalid login/i.test(m))return 'Email atau kata sandi salah.';
+  if(/already registered|already been registered/i.test(m))return 'Email ini sudah terdaftar. Silakan masuk.';
+  if(/at least \d+ characters|weak/i.test(m))return 'Kata sandi terlalu pendek (minimal 6 karakter).';
+  if(/not confirmed/i.test(m))return 'Email belum dikonfirmasi. Cek kotak masuk email Anda.';
+  if(/valid email|invalid email|unable to validate email/i.test(m))return 'Alamat email tidak valid.';
+  if(e&&(e.status===429||/rate limit|too many/i.test(m)))return 'Terlalu sering mencoba. Tunggu beberapa menit.';
+  if(/signups? (not allowed|are disabled)|signup is disabled/i.test(m))return 'Pendaftaran akun baru sedang dinonaktifkan.';
+  return m||'Terjadi kesalahan.';
+};
+async function gotrue(path,body){
+  const r=await fetch(CLOUD.url+'/auth/v1/'+path,{method:'POST',headers:{apikey:CLOUD.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok){const e=new Error(j.error_description||j.msg||j.message||('Kesalahan '+r.status));e.status=r.status;throw e}
+  return j;
+}
+function saveSess(j){
+  CSESS={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600),user:{id:j.user.id,email:j.user.email}};
+  try{localStorage.setItem(CS_KEY,JSON.stringify(CSESS))}catch(e){}
+}
+function needLogin(){
+  try{localStorage.removeItem(CS_KEY)}catch(e){}
+  try{sessionStorage.removeItem('kasir-sesi')}catch(e){}
+  location.reload();
+}
+async function cloudToken(force){
+  if(!CSESS)throw Object.assign(new Error('Belum masuk'),{status:401});
+  if(!force&&CSESS.expires_at-Math.floor(Date.now()/1000)>60)return CSESS.access_token;
+  try{
+    const j=await gotrue('token?grant_type=refresh_token',{refresh_token:CSESS.refresh_token});
+    saveSess(j);return CSESS.access_token;
+  }catch(e){
+    if(e.status===400||e.status===401||e.status===403){needLogin();}
+    throw e;
+  }
+}
+async function cloudRest(path,opts){
+  const go=async force=>{
+    const t=await cloudToken(force);
+    return fetch(CLOUD.url+'/rest/v1/'+path,{...opts,headers:{apikey:CLOUD.key,Authorization:'Bearer '+t,'Content-Type':'application/json',...((opts&&opts.headers)||{})}});
+  };
+  let r=await go(false);
+  if(r.status===401)r=await go(true);
+  return r;
+}
+
+function makeCloud(){
+  const uid=CSESS.user.id,KC='kasir-cloud-'+uid,COLLS=['products','trx','suppliers','staff','meta'];
+  let st=lsGet(KC,null);
+  if(!st||!st.docs||!Array.isArray(st.pending))st={docs:{},cursor:'',pending:[],synced:false};
+  COLLS.forEach(c=>{st.docs[c]=st.docs[c]||{}});
+  const subs={};
+  let syncedOnce=!!st.synced,flushing=false,pulling=false,retryT=null,saveT=null,poll=null;
+
+  const saveNow=()=>{
+    clearTimeout(saveT);
+    try{localStorage.setItem(KC,JSON.stringify(st))}
+    catch(e){try{localStorage.setItem(KC,JSON.stringify({docs:{},cursor:'',pending:st.pending,synced:false}))}catch(_){}}
+  };
+  const persist=()=>{clearTimeout(saveT);saveT=setTimeout(saveNow,250)};
+  const setStatus=state=>{CLOUDST={state,n:st.pending.length};chrome()};
+  const snap=c=>c==='meta'
+    ?{exists:!!st.docs.meta.config,data:()=>st.docs.meta.config}
+    :{docs:Object.keys(st.docs[c]).map(id=>({id,data:()=>st.docs[c][id]}))};
+  const emit=c=>(subs[c]||[]).forEach(cb=>{try{cb(snap(c))}catch(e){console.error(e)}});
+  const sub=(c,cb)=>{
+    (subs[c]=subs[c]||[]).push(cb);
+    if(syncedOnce)cb(snap(c));
+    return()=>{subs[c]=(subs[c]||[]).filter(x=>x!==cb)};
+  };
+  const enqueue=(c,id,data,del)=>{
+    st.pending=st.pending.filter(o=>!(o.c===c&&o.id===id));
+    st.pending.push({c,id,data:del?{}:data,del:!!del});
+    persist();emit(c);setStatus('sync');flush();
+  };
+  const clone=o=>JSON.parse(JSON.stringify(o));
+  const ref=(c,id)=>({
+    set:async d=>{const v=clone(d);st.docs[c][id]=v;enqueue(c,id,v,false)},
+    update:async f=>{const cur=st.docs[c][id];if(!cur)return;const v={...cur,...clone(f)};st.docs[c][id]=v;enqueue(c,id,v,false)},
+    delete:async()=>{delete st.docs[c][id];enqueue(c,id,null,true)},
+    onSnapshot:cb=>sub(c,cb)
+  });
+
+  function later(ms){clearTimeout(retryT);retryT=setTimeout(()=>{flush();pull()},ms||15000)}
+  async function flush(){
+    if(flushing||!st.pending.length)return;
+    if(navigator.onLine===false){setStatus('offline');return}
+    flushing=true;
+    try{
+      while(st.pending.length){
+        const batch=st.pending.slice(0,100);
+        const rows=batch.map(o=>({owner:uid,coll:o.c,id:o.id,data:o.data,deleted:o.del}));
+        const r=await cloudRest('docs?on_conflict=owner,coll,id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify(rows)});
+        if(!r.ok){
+          console.error('Gagal kirim ke cloud',r.status);
+          setStatus('error');later(r.status>=500?15000:60000);return;
+        }
+        st.pending=st.pending.filter(o=>!batch.includes(o));
+        saveNow();
+      }
+      setStatus('ok');
+    }catch(e){
+      setStatus(e&&e.name==='TypeError'?'offline':'error');later(15000);
+    }finally{flushing=false}
+  }
+  async function pull(){
+    if(pulling)return;
+    if(navigator.onLine===false){if(st.pending.length)setStatus('offline');return}
+    pulling=true;
+    try{
+      const pend=new Set(st.pending.map(o=>o.c+'/'+o.id)),touched=new Set();
+      let off=0,maxTs=st.cursor||'';
+      for(;;){
+        const q='docs?select=coll,id,data,deleted,updated_at&order=updated_at.asc,coll.asc,id.asc&limit=1000&offset='+off+(st.cursor?'&updated_at=gte.'+encodeURIComponent(st.cursor):'');
+        const r=await cloudRest(q,{method:'GET'});
+        if(!r.ok){setStatus('error');later(60000);return}
+        const rows=await r.json();
+        for(const x of rows){
+          if(COLLS.indexOf(x.coll)<0)continue;
+          if(x.updated_at>maxTs)maxTs=x.updated_at;
+          if(pend.has(x.coll+'/'+x.id))continue;
+          if(x.deleted){if(x.id in st.docs[x.coll]){delete st.docs[x.coll][x.id];touched.add(x.coll)}}
+          else if(JSON.stringify(st.docs[x.coll][x.id])!==JSON.stringify(x.data)){st.docs[x.coll][x.id]=x.data;touched.add(x.coll)}
+        }
+        if(rows.length<1000)break;
+        off+=1000;
+      }
+      st.cursor=maxTs;st.synced=true;
+      if(!syncedOnce){syncedOnce=true;COLLS.forEach(emit)}else touched.forEach(emit);
+      saveNow();
+      setStatus(st.pending.length?'sync':'ok');
+    }catch(e){
+      setStatus(e&&e.name==='TypeError'?'offline':'error');later(15000);
+    }finally{pulling=false}
+  }
+  function start(){
+    if(st.pending.length)setStatus('sync');else setStatus(syncedOnce?'ok':'sync');
+    pull().then(flush);
+    poll=setInterval(()=>{if(!document.hidden){flush();pull()}},15000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden){flush();pull()}else saveNow()});
+    window.addEventListener('online',()=>{flush();pull()});
+    window.addEventListener('offline',()=>setStatus('offline'));
+    window.addEventListener('pagehide',saveNow);
+  }
+  return {collection:c=>({onSnapshot:cb=>sub(c,cb),doc:id=>ref(c,id)}),doc:path=>{const p=path.split('/');return ref(p[0],p[1])},start,pendingCount:()=>st.pending.length};
+}
+
+function cloudSignOut(){
+  const uid=CSESS&&CSESS.user.id;
+  try{
+    const c=lsGet('kasir-cloud-'+uid,null);
+    if(c&&!(c.pending&&c.pending.length))localStorage.removeItem('kasir-cloud-'+uid);
+  }catch(e){}
+  needLogin();
+}
+
+function authScreen(){
+  return new Promise(resolve=>{
+    const el=document.createElement('div');el.className='lock';el.id='cauth';
+    el.innerHTML='<div class="lock-box"><div class="brand-mark" aria-hidden="true" style="width:56px;height:56px;font-size:22px">'+esc((S.meta.shopName||'SJM').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase())+'</div>'+
+      '<h1 id="ca-title">Masuk</h1>'+
+      '<p class="muted" id="ca-sub">Masuk dengan email supaya data toko tersimpan di cloud dan bisa dibuka dari HP mana pun.</p>'+
+      '<form id="ca-form" style="width:100%;display:flex;flex-direction:column;gap:12px;text-align:left" novalidate>'+
+      '<label class="field"><span>Email</span><input id="ca-email" class="input" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false"></label>'+
+      '<label class="field"><span>Kata sandi</span><input id="ca-pass" class="input" type="password" autocomplete="current-password"></label>'+
+      '<p id="ca-msg" role="alert" style="min-height:1.3em;margin:0;font-size:14px"></p>'+
+      '<button class="btn amber xl" id="ca-go" type="submit">Masuk</button></form>'+
+      '<button class="btn ghost" id="ca-switch" type="button">Belum punya akun? Daftar</button>'+
+      '<button class="btn ghost sm" id="ca-local" type="button">Pakai mode lokal (tanpa cloud)</button></div>';
+    document.body.appendChild(el);
+    const g=id=>$('#'+id,el);
+    let up=false;
+    const say=(t,good)=>{const m=g('ca-msg');m.textContent=t||'';m.style.color=good?'var(--ok)':'var(--bad)'};
+    const mode=u=>{
+      up=u;
+      g('ca-title').textContent=up?'Daftar akun':'Masuk';
+      g('ca-go').textContent=up?'Daftar':'Masuk';
+      g('ca-switch').textContent=up?'Sudah punya akun? Masuk':'Belum punya akun? Daftar';
+      g('ca-pass').autocomplete=up?'new-password':'current-password';
+      g('ca-sub').textContent=up?'Buat akun untuk toko Anda. Data tiap akun terpisah dan tidak bisa dilihat akun lain.':'Masuk dengan email supaya data toko tersimpan di cloud dan bisa dibuka dari HP mana pun.';
+      say('');
+    };
+    g('ca-switch').onclick=()=>mode(!up);
+    g('ca-local').onclick=()=>{el.remove();resolve('local')};
+    g('ca-form').onsubmit=async ev=>{
+      ev.preventDefault();
+      const email=g('ca-email').value.trim(),pass=g('ca-pass').value;
+      if(!/^\S+@\S+\.\S+$/.test(email)){say('Isi alamat email yang benar.');return}
+      if(pass.length<6){say('Kata sandi minimal 6 karakter.');return}
+      const go=g('ca-go');go.disabled=true;say('Memproses…',true);
+      try{
+        if(up){
+          const j=await gotrue('signup',{email,password:pass});
+          if(j.access_token&&j.user){saveSess(j);el.remove();resolve('ok');return}
+          mode(false);say('Pendaftaran berhasil. Cek email Anda untuk konfirmasi, lalu masuk.',true);
+        }else{
+          const j=await gotrue('token?grant_type=password',{email,password:pass});
+          saveSess(j);el.remove();resolve('ok');return;
+        }
+      }catch(e){say(cloudErr(e))}
+      go.disabled=false;
+    };
+    setTimeout(()=>g('ca-email').focus(),50);
+  });
+}
+
+async function cloudBoot(){
+  try{CSESS=JSON.parse(localStorage.getItem(CS_KEY)||'null')}catch(e){CSESS=null}
+  if(CSESS&&!(CSESS.user&&CSESS.user.id&&CSESS.refresh_token))CSESS=null;
+  if(!CSESS){const r=await authScreen();if(r==='local')return false}
+  DB=makeCloud();S.mode='cloud';S.cloudUser=CSESS.user.email;
+  startSubs();DB.start();
+  setTimeout(()=>{if(!ready()){S.slow=true;chrome()}},10000);
+  maybeMigrate();
+  return true;
+}
+
+async function maybeMigrate(){
+  for(let i=0;i<80&&!ready();i++)await new Promise(r=>setTimeout(r,500));
+  if(!ready())return;
+  const flag='kasir-pindah-'+CSESS.user.id,d=lsGet(LS,null);
+  try{if(localStorage.getItem(flag))return}catch(e){return}
+  if(!d||S.products.size||S.trx.size)return;
+  const np=(d.products||[]).length,nt=(d.trx||[]).length;
+  if(!np&&!nt)return;
+  let yes=false;
+  try{yes=await ask('Ditemukan data di HP ini: '+num(np)+' produk dan '+num(nt)+' transaksi. Pindahkan ke cloud supaya tersimpan online dan bisa dibuka dari perangkat lain?','Pindahkan ke cloud')}catch(e){}
+  try{localStorage.setItem(flag,'1')}catch(e){}
+  if(!yes)return;
+  try{
+    const jobs=[];
+    for(const c of ['products','suppliers','staff','trx'])(d[c]||[]).forEach(x=>jobs.push([c,x]));
+    await pool(jobs,j=>put(j[0],j[1].id,j[1]),8);
+    if(d.meta)await saveMeta(d.meta);
+    toast('Data dipindahkan ke cloud','ok');
+  }catch(e){toast('Gagal memindahkan data: '+msg(e),'bad')}
+}
 
 /* ================= STAF, PIN, KUNCI ================= */
 async function hashPin(pin,salt){
