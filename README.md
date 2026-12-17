@@ -3,6 +3,8 @@
 Aplikasi kasir (POS) dan backoffice untuk toko sparepart sepeda motor **Sahabat Jaya Motor**.
 Seluruh aplikasi ada di satu file: `kasir-sparepart.html`. Tidak perlu instalasi.
 
+**Buka aplikasi:** https://sahabatjayamotor.github.io/kasir-sahabat-jaya-motor/
+
 ## Fitur
 
 - **Kasir**: cari produk atau scan barcode, keranjang, diskon (Rp atau %), PPN, harga eceran/grosir, tahan dan lanjutkan transaksi.
@@ -18,7 +20,7 @@ Seluruh aplikasi ada di satu file: `kasir-sparepart.html`. Tidak perlu instalasi
 
 ## Cara memakai
 
-1. Buka `kasir-sparepart.html` di browser (Chrome disarankan), atau lewat GitHub Pages bila diaktifkan.
+1. Buka link aplikasi di atas (Chrome disarankan), lalu **Daftar** dengan email atau **Masuk**.
 2. Buka **Pengaturan**: isi nama toko, alamat, nomor telepon, dan ukuran kertas struk.
 3. Buka **Pengaturan > Staf & PIN** untuk membuat akun pemilik dan kasir.
 4. Tambahkan produk di menu **Produk** (atau impor CSV), lalu catat stok awal atau barang masuk di menu **Stok**.
@@ -26,9 +28,11 @@ Seluruh aplikasi ada di satu file: `kasir-sparepart.html`. Tidak perlu instalasi
 
 ## Tentang penyimpanan data
 
-- Saat dibuka sebagai file biasa atau lewat GitHub Pages, data disimpan **di browser perangkat itu saja**. Perangkat lain tidak melihat data yang sama.
-- Karena itu, rutin unduh **cadangan JSON** dari menu Pengaturan, terutama sebelum membersihkan data browser.
-- Penyimpanan data bersama antar-perangkat hanya aktif saat aplikasi dijalankan sebagai artefak di Claude.
+- Data toko tersimpan di **cloud (Supabase)** dan bisa dibuka dari HP atau komputer mana pun dengan akun email yang sama.
+- Data tiap akun **terpisah**. Akun lain tidak bisa melihat data toko Anda.
+- Saat sinyal putus, transaksi tetap bisa dicatat. Perubahan masuk antrean dan terkirim otomatis begitu internet kembali (status di pojok kanan atas: "Offline · N menunggu dikirim").
+- Tombol **Pakai mode lokal** di layar masuk menyimpan data hanya di browser perangkat itu. Untuk mode ini, rutin unduh **cadangan JSON** dari menu Pengaturan.
+- Bila server tidak bisa dijangkau (pesan "Tidak bisa terhubung ke internet"), cek koneksi atau DNS jaringan, dan pastikan project Supabase tidak dijeda (project gratis dijeda bila lama tidak dipakai).
 
 ## Mencetak struk thermal
 
