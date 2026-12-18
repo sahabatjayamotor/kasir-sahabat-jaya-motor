@@ -6,6 +6,7 @@
 <link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta name="theme-color" content="#101b3b">
 <style>
+[hidden]{display:none!important}
 body{margin:0;background:#14161a;color:#f1efe9;font:16px/1.55 system-ui,sans-serif}
 main{max-width:560px;margin:0 auto;padding:28px 16px 48px}
 h1{font-size:26px;margin:0 0 6px}
@@ -22,6 +23,7 @@ small{color:#a9a69d}
 <img src="../icon-192.png" alt="" width="96" height="96" style="border-radius:22px;display:block;margin:14px 0">
 <button class="btn" id="pasang" type="button">Pasang Aplikasi di HP</button>
 <p id="info" class="box" hidden></p>
+<a class="btn" id="chrome" href="#" style="background:#2a2f38;color:#f1efe9" hidden>Buka di Chrome (jika tombol di atas tidak bereaksi)</a>
 <a class="btn" href="../" style="background:#2a2f38;color:#f1efe9">Buka Tanpa Memasang</a>
 <h2>Pasang di HP Android (Chrome)</h2>
 <ol>
@@ -57,10 +59,11 @@ var url=location.href,intent='intent://'+location.host+location.pathname+'#Inten
 function chromeMsg(){
   say('<b>Halaman ini dibuka di dalam aplikasi lain (mis. WhatsApp), sehingga HP tidak bisa memasang aplikasi dari sini.</b><br>Buka di Chrome dulu: <a href="'+intent+'" style="color:#f5b800;font-weight:700">Buka di Chrome</a>.<br>Kalau tidak berhasil, tekan titik tiga di pojok kanan atas lalu pilih <b>Buka di browser</b> / <b>Buka di Chrome</b>, atau salin link ini dan tempel di Chrome:<br><input readonly value="'+url+'" style="width:100%;box-sizing:border-box;margin-top:8px;padding:10px;border-radius:8px;border:1px solid #444;background:#14161a;color:#f1efe9" onclick="this.select()">');
 }
+var ch=document.getElementById('chrome');if(/Android/i.test(ua)&&!std){ch.href=intent;ch.hidden=false}
 if(inapp&&!ios)chromeMsg();
 btn.onclick=function(){
   if(inapp&&!ios){chromeMsg();info.scrollIntoView({behavior:'smooth'});return}
-  if(dp){dp.prompt();dp.userChoice.then(function(c){dp=null;if(c.outcome!=='accepted')say('Pemasangan dibatalkan. Tekan tombol lagi bila ingin memasang.')});return}
+  if(dp){say('Menunggu konfirmasi pemasangan dari HP... Bila tidak ada kotak yang muncul, kemungkinan halaman ini dibuka di dalam WhatsApp atau browser lain. Pakai tombol <b>Buka di Chrome</b> di bawah.');dp.prompt();dp.userChoice.then(function(c){dp=null;if(c.outcome!=='accepted')say('Pemasangan dibatalkan. Tekan tombol lagi bila ingin memasang.')});return}
   if(ios){say('Di iPhone: tekan tombol <b>Bagikan</b> (kotak dengan panah ke atas) di Safari, pilih <b>Tambah ke Layar Utama</b>, lalu <b>Tambah</b>. Harus memakai Safari.');return}
   info.scrollIntoView({behavior:'smooth'});say('Tekan titik tiga di pojok kanan atas Chrome, lalu pilih <b>Instal aplikasi</b> (atau <b>Tambahkan ke layar utama</b>). Kalau pilihan itu belum muncul, tunggu beberapa detik atau buka halaman ini di Chrome, bukan di dalam aplikasi lain.');
 };
