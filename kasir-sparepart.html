@@ -444,6 +444,10 @@ h2{font-size:20px}h3{font-size:17px}
 .scan-top .btn{background:#fff;color:#111}
 .scan-frame{position:absolute;left:50%;top:50%;width:min(80vw,440px);height:min(40vw,210px);transform:translate(-50%,-50%);border:3px solid #4d8dff;border-radius:16px;box-shadow:0 0 0 9999px rgba(0,0,0,.45)}
 .scan-msg{position:absolute;left:0;right:0;bottom:0;padding:28px 16px calc(24px + env(safe-area-inset-bottom,0px));text-align:center;font-weight:600;font-size:16px;background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.75))}
+
+.scan-msg.bad{background:linear-gradient(rgba(0,0,0,0),rgba(185,28,28,.95) 55%)}
+.scan-act{position:absolute;left:0;right:0;bottom:calc(88px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center}
+.scan-act .btn{background:#fff;color:#111;min-height:48px;padding:10px 22px;font-size:16px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 </style>
 
 <div id="app">
@@ -735,9 +739,9 @@ window.addEventListener('hashchange',route);
 /* ================= pemindai barcode kamera ================= */
 const hueOf=p=>{let h=0;const t=String(p.category||p.name||'');for(let k=0;k<t.length;k++)h=(h*31+t.charCodeAt(k))%360;return h};
 const iniOf=p=>String(p.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
-function beep(){
-  try{const A=window.AudioContext||window.webkitAudioContext,a=new A(),o=a.createOscillator(),gn=a.createGain();o.frequency.value=1100;gn.gain.value=.08;o.connect(gn);gn.connect(a.destination);o.start();setTimeout(()=>{try{o.stop();a.close()}catch(e){}},110)}catch(e){}
-  try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}
+function beep(bad){
+  try{const A=window.AudioContext||window.webkitAudioContext,a=new A(),o=a.createOscillator(),gn=a.createGain();o.frequency.value=bad?320:1100;gn.gain.value=.08;o.connect(gn);gn.connect(a.destination);o.start();setTimeout(()=>{try{o.stop();a.close()}catch(e){}},bad?320:110)}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate(bad?[60,50,60]:40)}catch(e){}
 }
 let ZXP=null;
 function loadZX(){
@@ -755,9 +759,11 @@ function openScanner(onCode,opt){
   const el=document.createElement('div');el.className='scan';
   el.innerHTML='<video class="scan-v" playsinline muted></video><div class="scan-frame"></div>'+
     '<div class="scan-top"><b>Arahkan kamera ke barcode</b><button type="button" class="btn sm" id="sc-x">Selesai</button></div>'+
-    '<div class="scan-msg" id="sc-m">Menyalakan kamera…</div>';
+    '<div class="scan-act" id="sc-a" hidden></div><div class="scan-msg" id="sc-m">Menyalakan kamera…</div>';
   document.body.appendChild(el);
-  const v=$('video',el),mEl=$('#sc-m',el),say=t=>{mEl.textContent=t};
+  const v=$('video',el),mEl=$('#sc-m',el),aEl=$('#sc-a',el);
+  const say=(t,bad)=>{mEl.textContent=t;mEl.classList.toggle('bad',!!bad)};
+  const act=a=>{aEl.hidden=!a;aEl.innerHTML='';if(a){const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=a.label;b.onclick=()=>{close();a.fn()};aEl.appendChild(b)}};
   let stream=null,stop=false,timer=null,reader=null,last='',lastT=0;
   const close=()=>{
     stop=true;clearTimeout(timer);
@@ -772,8 +778,10 @@ function openScanner(onCode,opt){
     const now=Date.now();
     const same=code===last&&now-lastT<1300;
     lastT=now;if(same)return;
-    last=code;beep();
-    const r=onCode(code);if(r)say(r);
+    last=code;
+    const r=onCode(code);
+    if(r&&typeof r==='object'){beep(r.bad);say(r.text,r.bad);act(r.action)}
+    else{beep();act(null);if(r)say(r)}
     if(!opt.continuous)close();
   };
   const fail=e=>{
@@ -1151,7 +1159,10 @@ VIEWS.kasir=function(root){
   ksug.addEventListener('click',e=>{const b=e.target.closest('.ks');if(b){const p=S.products.get(b.dataset.id);if(p)pickSug(p)}});
   g('kscan').onclick=()=>openScanner(code=>{
     const p=exactMatch(activeProds(),code);
-    if(!p)return 'Barcode '+code+' belum ada di produk';
+    if(!p){
+      const can=PAGE_MIN.produk<=eff();
+      return {bad:true,text:'Barcode '+code+' belum didata',action:can?{label:'Daftarkan produk ini',fn:()=>productEditor(null,{barcode:code})}:null};
+    }
     addTo(p);
     return 'Ditambahkan: '+p.name;
   },{continuous:true});
@@ -1284,9 +1295,9 @@ function photoCompress(file){
     im.src=url;
   });
 }
-function productEditor(id){
+function productEditor(id,pre){
   const old=id?S.products.get(id):null;
-  const P=old||{unit:'pcs',min:+S.meta.lowDefault||3,active:true,opening:0,buy:0,sell:0,wholesale:0,service:false};
+  const P=old||{unit:'pcs',min:+S.meta.lowDefault||3,active:true,opening:0,buy:0,sell:0,wholesale:0,service:false,...(pre||{})};
   let photo=(old&&old.photo)||'';
   const sups=[...S.suppliers.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'id'));
   modal({title:old?'Ubah produk':'Produk baru',wide:true,lock:true,build:(b)=>{
