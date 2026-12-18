@@ -1,6 +1,6 @@
 <title>Kasir Sahabat Jaya Motor</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500&display=swap">
 <style>
 /* Layout: sidebar rail + workspace on desktop, bottom tab bar on phone. Kasir = katalog produk | struk keranjang. */
 :root{
@@ -284,6 +284,141 @@ pre.receipt{margin:0;background:#fff;color:#111;border:1px dashed #888;border-ra
 .pad button:active{background:var(--surface2)}
 .pad .ok{background:var(--amber);color:var(--amber-ink);border-color:var(--amber)}
 .pad .sec{font-size:17px}
+
+/* ===== Tema kasir profesional (biru, menu gelap, tombol Bayar hijau) ===== */
+:root{
+  --bg:#f2f4f9;--surface:#ffffff;--surface2:#edf0f6;--line:#e0e5ee;
+  --ink:#172033;--ink2:#47536b;--ink3:#78839a;
+  --amber:#1c6ef2;--amber-ink:#ffffff;--amber-text:#1c6ef2;
+  --btn-bg:#1c6ef2;--btn-fg:#ffffff;
+  --nav-bg:#101b3b;--nav-ink:#a9b5d2;--tint:#e7effe;--go:#15a24a;
+  --series:#1c6ef2;--focus:#1c6ef2;
+  --shadow:0 1px 2px rgba(16,27,59,.05),0 6px 18px rgba(16,27,59,.07);
+  --fd:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --fb:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0a1022;--surface:#131b33;--surface2:#1b2543;--line:#26325a;
+    --ink:#e8edf8;--ink2:#aab5cf;--ink3:#7f8cab;
+    --amber:#4d8dff;--amber-ink:#ffffff;--amber-text:#7aa8ff;
+    --btn-bg:#3b7df0;--btn-fg:#ffffff;
+    --nav-bg:#08102a;--nav-ink:#98a6c8;--tint:#1a2b57;--go:#1fb556;
+    --series:#6ea2ff;--focus:#7aa8ff;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0a1022;--surface:#131b33;--surface2:#1b2543;--line:#26325a;
+  --ink:#e8edf8;--ink2:#aab5cf;--ink3:#7f8cab;
+  --amber:#4d8dff;--amber-ink:#ffffff;--amber-text:#7aa8ff;
+  --btn-bg:#3b7df0;--btn-fg:#ffffff;
+  --nav-bg:#08102a;--nav-ink:#98a6c8;--tint:#1a2b57;--go:#1fb556;
+  --series:#6ea2ff;--focus:#7aa8ff;
+  color-scheme:dark;
+}
+body{font-size:14.5px;letter-spacing:0}
+h1,h2,h3{font-weight:700;letter-spacing:-.01em}
+h2{font-size:20px}h3{font-size:17px}
+.brand-mark{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#3b82ff,#1250c9);color:#fff;font:800 16px/1 var(--fd);letter-spacing:.02em;box-shadow:0 4px 10px rgba(28,110,242,.35)}
+.brand-name{font-weight:700;font-size:16px}
+#nav{background:var(--nav-bg);border-color:transparent;color:var(--nav-ink)}
+.brand-name{color:#fff}.brand-sub{color:var(--nav-ink)}
+.navlink{color:var(--nav-ink);border-left:0;border-radius:10px}
+.navlink:hover{background:rgba(255,255,255,.08);color:#fff}
+.navlink.on{background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 3px 0 0 #4d8dff}
+#tabbar a.on{color:var(--btn-bg);background:var(--tint);box-shadow:none}
+#topbar h1{font-size:24px;font-weight:700}
+.shopname{font-weight:600;color:var(--ink2);font-size:13.5px}
+.chip{font-weight:600}
+.btn{border-radius:10px;min-height:42px;font-weight:600}
+.btn.primary,.btn.amber{background:var(--btn-bg);color:var(--btn-fg)}
+.btn.ghost{background:var(--surface)}
+.btn.xl{font-family:var(--fb);font-weight:700;font-size:17px;letter-spacing:0;text-transform:none;min-height:54px;border-radius:12px}
+.input,.select,textarea.input{border-radius:10px;min-height:42px}
+.input:focus,.select:focus{outline:2px solid var(--focus);outline-offset:0;border-color:var(--focus)}
+.input.big{min-height:52px;font-size:16px}
+.card,.tablewrap,.ledger,.pos-cart{border-radius:14px}
+.modal{border-radius:16px}
+.notice{border-radius:10px}
+.seg{border:0;background:var(--surface2);padding:3px;gap:2px;border-radius:10px}
+.seg button{border:0;border-radius:8px;min-height:38px}
+.seg button+button{border-left:0}
+.seg button.on{background:var(--surface);color:var(--btn-bg);box-shadow:0 1px 3px rgba(16,27,59,.18)}
+.tabs button.on{border-bottom-color:var(--btn-bg);color:var(--btn-bg)}
+.chips button{border-radius:99px;font-weight:600;padding:6px 16px;min-height:38px}
+.chips button.on{background:var(--btn-bg);border-color:var(--btn-bg);color:#fff}
+.searchbar .input{padding-left:44px;padding-right:16px;border-radius:12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2378839a' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4.5 4.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:13px center;background-size:20px}
+.searchbar kbd{display:none}
+.table th{background:var(--surface2)}
+
+/* produk di layar kasir */
+.pgrid{grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:12px}
+.item{padding:0;gap:0;min-height:0;border-radius:14px;overflow:hidden;position:relative;transition:box-shadow .15s,border-color .15s,transform .05s}
+.item:hover{border-color:var(--btn-bg);box-shadow:var(--shadow)}
+.item.in-cart{border-color:var(--btn-bg);box-shadow:0 0 0 1px var(--btn-bg)}
+.item .th{width:100%;height:74px;display:grid;place-items:center;font:800 26px/1 var(--fb);letter-spacing:.02em;background:hsl(var(--h) 85% 94%);color:hsl(var(--h) 55% 38%);position:relative}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .item .th{background:hsl(var(--h) 35% 22%);color:hsl(var(--h) 80% 78%)}}
+:root[data-theme="dark"] .item .th{background:hsl(var(--h) 35% 22%);color:hsl(var(--h) 80% 78%)}
+.item .ib{display:flex;flex-direction:column;gap:4px;padding:10px 12px 12px;width:100%;flex:1}
+.item .sku{border:0;box-shadow:none;background:none;padding:0;color:var(--ink3);font-size:11.5px;letter-spacing:.03em}
+.item .in{font-weight:600;font-size:14px;line-height:1.3;min-height:36px;flex:none}
+.item .ip{font:800 18px/1.1 var(--fb);color:var(--btn-bg);letter-spacing:-.01em}
+.item .is{font-size:12px}
+.item .inc{position:absolute;top:8px;right:8px;min-width:26px;height:26px;padding:0 7px;border-radius:99px;background:var(--btn-bg);color:#fff;font:700 13px/26px var(--fb);text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+
+/* keranjang */
+.cart-h h2{display:flex;align-items:center;gap:8px}
+.cnt{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 7px;border-radius:99px;background:var(--tint);color:var(--btn-bg);font:700 13px var(--fb)}
+.cart-lines{border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stepper{border:0;gap:2px;overflow:visible}
+.stepper button{width:30px;height:30px;border-radius:50%;background:var(--tint);color:var(--btn-bg);font-size:18px}
+.stepper input{width:38px;height:30px;background:transparent;font-size:15px}
+.l-total{font-weight:700}
+.totalbox{background:var(--tint);color:var(--ink);border-radius:12px;padding:12px 16px}
+.totalbox span{font:700 12.5px var(--fb);letter-spacing:.1em;color:var(--ink2)}
+.totalbox strong{font:800 30px/1.05 var(--fb);color:var(--btn-bg);letter-spacing:-.02em}
+.seg.pay{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;background:transparent;padding:0;border-radius:0}
+.seg.pay button{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:9px 2px;font-size:12.5px;min-height:42px}
+.seg.pay button.on{border-color:var(--btn-bg);background:var(--tint);color:var(--btn-bg);box-shadow:none}
+.quick button{border-radius:99px;background:var(--surface);border-color:var(--line)}
+.quick button:hover{border-color:var(--btn-bg);color:var(--btn-bg)}
+.change strong{font:700 22px var(--fb)}
+#kpay.btn.xl{background:var(--go);color:#fff;position:sticky;bottom:0;box-shadow:0 -12px 12px -4px var(--surface)}
+#kpay.btn.xl:disabled{background:var(--surface2);color:var(--ink3);box-shadow:none}
+.cartbar{background:var(--go);color:#fff;border-radius:14px}
+.cartbar b{font-weight:800}
+.toast-item.warn{background:#f59e0b;color:#1a1100}
+
+@media(min-width:900px){
+  body{padding:0}
+  #app{grid-template-columns:96px minmax(0,1fr);gap:0;align-items:start}
+  #nav{position:sticky;top:0;height:100vh;border-radius:0;border:0;box-shadow:none;padding:16px 8px;gap:18px;align-items:center}
+  .brand{flex-direction:column;padding:0;gap:6px;text-align:center}
+  .brand-name{font-size:11px;line-height:1.15;font-weight:600;color:var(--nav-ink);max-width:80px}
+  .brand-sub{display:none}
+  #navlinks{width:100%;gap:4px}
+  .navlink{flex-direction:column;gap:4px;padding:10px 2px;font-size:11.5px;text-align:center}
+  .navlink svg.ic{width:22px;height:22px}
+  #main{padding:16px 22px 22px;min-width:0}
+  .pos{grid-template-columns:minmax(0,1fr) 410px;gap:16px}
+  .pos-cart{top:16px;max-height:calc(100vh - 32px);height:calc(100vh - 32px);padding:16px}
+  .cart-lines{flex:1 1 150px;min-height:150px;overflow:auto}
+}
+
+.cart-opts{gap:8px}
+.cart-opts .field>span{display:none}
+.cart-opts .row2{align-items:center}
+.item .th{height:64px;font-size:23px}
+@media(min-width:900px){.only-sm{display:none!important}}
+@media(max-width:560px){.pgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.item .th{height:52px;font-size:20px}.item .ib{padding:8px 10px 10px}.item .ip{font-size:16px}}
+
+.th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.item .th{overflow:hidden}
+.photo-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.photo-box{width:96px;height:96px;border-radius:12px;border:1px dashed var(--line);background:var(--surface2);display:grid;place-items:center;overflow:hidden;color:var(--ink3);font-size:12px;text-align:center;flex:none}
+.photo-box img{width:100%;height:100%;object-fit:cover;display:block}
+.photo-act{display:flex;flex-direction:column;gap:8px;min-width:0}
 </style>
 
 <div id="app">
@@ -292,7 +427,7 @@ pre.receipt{margin:0;background:#fff;color:#111;border:1px dashed #888;border-ra
     <nav id="navlinks"></nav>
   </aside>
   <main id="main">
-    <header id="topbar"><h1 id="title">Kasir</h1><span class="chip" id="whoami" hidden></span><span class="chip" id="status">Memuat…</span><button type="button" class="btn ghost sm" id="lockbtn" hidden>Kunci</button></header>
+    <header id="topbar"><h1 id="title">Kasir</h1><span class="shopname" id="shopTop"></span><span class="chip" id="whoami" hidden></span><span class="chip" id="status">Memuat…</span><button type="button" class="btn ghost sm" id="lockbtn" hidden>Kunci</button></header>
     <div id="view"></div>
   </main>
 </div>
@@ -529,7 +664,7 @@ async function boot(){
 }
 function chrome(){
   const nm=S.meta.shopName||'Sahabat Jaya Motor';
-  $('#brandName').textContent=nm;
+  $('#brandName').textContent=nm;$('#shopTop').textContent=nm;
   $('#brandMark').textContent=nm.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'SP';
   const who=$('#whoami'),lb=$('#lockbtn');
   if(SESSION){who.hidden=false;who.className='chip';who.textContent=SESSION.name+' · '+(ROLEL[SESSION.role]||'');lb.hidden=false}
@@ -688,13 +823,13 @@ VIEWS.kasir=function(root){
   '<div class="notice" id="knote" hidden><span>Aplikasi belum dikunci. Siapa saja yang membukanya bisa mengubah harga dan stok.</span><a href="#pengaturan">Buat PIN pemilik</a></div>'+
   '<div class="pos">'+
    '<section class="pos-left">'+
-    '<div class="searchbar"><input id="kq" class="input big" type="search" placeholder="Scan barcode atau ketik nama, SKU, tipe motor…" autocomplete="off" inputmode="search"><kbd>Enter</kbd></div>'+
+    '<div class="searchbar"><input id="kq" class="input big" type="search" placeholder="Scan barcode atau cari produk…" autocomplete="off" inputmode="search"><kbd>Enter</kbd></div>'+
     '<div class="chips" id="kchips"></div>'+
     '<div class="pgrid" id="kgrid"></div>'+
     '<div id="kmore"></div>'+
    '</section>'+
    '<aside class="pos-cart" id="kcart" aria-label="Keranjang">'+
-    '<div class="cart-h"><h2>Keranjang</h2><div class="cart-tools">'+
+    '<div class="cart-h"><h2>Keranjang <span class="cnt" id="kcnt">0</span></h2><div class="cart-tools">'+
       '<button type="button" class="btn ghost sm" id="khold">Tahan</button>'+
       '<button type="button" class="btn ghost sm" id="krecall">Panggil <span id="kheldn"></span></button>'+
       '<button type="button" class="btn ghost sm" id="kclear">Kosongkan</button>'+
@@ -703,7 +838,7 @@ VIEWS.kasir=function(root){
     '<div class="cart-opts">'+
       '<div class="seg" id="kmode"><button type="button" data-m="retail">Eceran</button><button type="button" data-m="wholesale">Grosir / bengkel</button></div>'+
       '<label class="field"><span>Pelanggan</span><input id="kcust" class="input" placeholder="Opsional (wajib untuk tempo)" autocomplete="off"></label>'+
-      '<div class="row2"><label class="field"><span>Diskon</span><input id="kdisc" class="input" placeholder="0"></label><div class="seg sm" id="kdt"><button type="button" data-t="rp">Rp</button><button type="button" data-t="pct">%</button></div></div>'+
+      '<div class="row2"><label class="field"><span>Diskon</span><input id="kdisc" class="input" placeholder="Diskon" inputmode="numeric"></label><div class="seg sm" id="kdt"><button type="button" data-t="rp">Rp</button><button type="button" data-t="pct">%</button></div></div>'+
     '</div>'+
     '<dl class="sums"><div><dt>Subtotal</dt><dd id="ksub"></dd></div><div id="kdiscrow"><dt>Diskon</dt><dd id="kdiscv"></dd></div><div id="ktaxrow"><dt id="ktaxl">PPN</dt><dd id="ktaxv"></dd></div></dl>'+
     '<div class="totalbox"><span>TOTAL</span><strong id="ktotal">Rp 0</strong></div>'+
@@ -741,16 +876,24 @@ VIEWS.kasir=function(root){
       const s=stockOf(p),blocked=!p.service&&s<=0&&!S.meta.allowNegative;
       const price=(cart.mode==='wholesale'&&+p.wholesale>0)?+p.wholesale:(+p.sell||0);
       const low=!p.service&&s<=(+p.min||0);
-      return '<button type="button" class="item" data-id="'+esc(p.id)+'"'+(blocked?' disabled':'')+'>'+
+      let h=0;const hs=String(p.category||p.name||'');for(let k=0;k<hs.length;k++)h=(h*31+hs.charCodeAt(k))%360;
+      const ini=String(p.name||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+      return '<button type="button" class="item" style="--h:'+h+'" data-id="'+esc(p.id)+'"'+(blocked?' disabled':'')+'>'+
+        '<span class="th">'+(p.photo?'<img alt="" loading="lazy" src="'+esc(p.photo)+'">':esc(ini))+'<span class="inc" hidden></span></span><span class="ib">'+
         '<span class="sku">'+esc(p.sku)+'</span><span class="in">'+esc(p.name)+'</span>'+
         '<span class="ip">'+rp(price)+'</span>'+
-        '<span class="is">'+(p.service?'Jasa':(s<=0?'<span class="badge bad">Habis</span>':'<span class="'+(low?'stk low':'')+'">Stok '+num(s)+'</span>'))+(p.rack?'<span>· Rak '+esc(p.rack)+'</span>':'')+'</span></button>';
+        '<span class="is">'+(p.service?'Jasa':(s<=0?'<span class="badge bad">Habis</span>':'<span class="'+(low?'stk low':'')+'">Stok '+num(s)+'</span>'))+(p.rack?'<span>· Rak '+esc(p.rack)+'</span>':'')+'</span></span></button>';
     }).join('');
     g('kmore').innerHTML=all.length===0?catEmpty('','Produk tidak ditemukan','Coba kata kunci lain atau pilih kategori Semua.'):
       (all.length>shown.length?'<button type="button" class="btn ghost" id="kmorebtn">Tampilkan lebih banyak ('+(all.length-shown.length)+' lagi)</button>':'');
+    badges();
+  }
+  function badges(){
+    const m=new Map(cart.lines.map(l=>[l.pid,l.qty]));
+    $$('#kgrid .item',root).forEach(b=>{const q=m.get(b.dataset.id)||0,n=$('.inc',b);if(n){n.hidden=!q;n.textContent=q}b.classList.toggle('in-cart',!!q)});
   }
   function lines(){
-    const L=cartLines();
+    const L=cartLines();setTimeout(badges,0);
     if(!L.length){g('klines').innerHTML='<div class="cart-empty">Keranjang kosong. Scan barcode atau pilih produk.</div>';return}
     g('klines').innerHTML=L.map(x=>
       '<div class="line" data-pid="'+esc(x.p.id)+'"><div><div class="l-name">'+esc(x.p.name)+'</div><div class="l-sub"><span class="sku">'+esc(x.p.sku)+'</span><span>@ '+num(x.price)+'</span></div></div>'+
@@ -762,7 +905,7 @@ VIEWS.kasir=function(root){
     g('ksub').textContent=rp(t.sub);
     g('kdiscrow').hidden=!t.disc;g('kdiscv').textContent='-'+rp(t.disc);
     g('ktaxrow').hidden=!t.tax;g('ktaxl').textContent='PPN '+(+S.meta.taxRate||0)+'%';g('ktaxv').textContent=rp(t.tax);
-    g('ktotal').textContent=rp(t.total);
+    g('ktotal').textContent=rp(t.total);g('kcnt').textContent=t.count;
     $$('#kmode button',root).forEach(b=>b.classList.toggle('on',b.dataset.m===cart.mode));
     $$('#kdt button',root).forEach(b=>b.classList.toggle('on',b.dataset.t===cart.dtype));
     $$('#kmeth button',root).forEach(b=>b.classList.toggle('on',b.dataset.p===cart.method));
@@ -978,13 +1121,31 @@ VIEWS.produk=function(root){
   return {update(){fill();draw()}};
 };
 
+function photoCompress(file){
+  return new Promise((ok,no)=>{
+    const url=URL.createObjectURL(file),im=new Image();
+    im.onload=()=>{
+      try{
+        const N=320,c=document.createElement('canvas');c.width=c.height=N;
+        const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,N,N);
+        const w=im.naturalWidth,h=im.naturalHeight,m=Math.min(w,h),sx=(w-m)/2,sy=(h-m)/2;
+        x.drawImage(im,sx,sy,m,m,0,0,N,N);
+        URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',.7));
+      }catch(e){no(e)}
+    };
+    im.onerror=()=>{URL.revokeObjectURL(url);no(new Error('Berkas ini bukan gambar yang bisa dibaca.'))};
+    im.src=url;
+  });
+}
 function productEditor(id){
   const old=id?S.products.get(id):null;
   const P=old||{unit:'pcs',min:+S.meta.lowDefault||3,active:true,opening:0,buy:0,sell:0,wholesale:0,service:false};
+  let photo=(old&&old.photo)||'';
   const sups=[...S.suppliers.values()].sort((a,b)=>String(a.name).localeCompare(String(b.name),'id'));
   modal({title:old?'Ubah produk':'Produk baru',wide:true,lock:true,build:(b)=>{
     b.innerHTML=
     '<div class="hint bad" id="f-err" hidden></div>'+
+    '<div class="photo-row"><div class="photo-box" id="f-pbox"></div><div class="photo-act"><div class="hint">Foto produk (opsional). Tampil di layar kasir.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn ghost" style="cursor:pointer">Pilih / ambil foto<input id="f-pfile" type="file" accept="image/*" hidden></label><button type="button" class="btn ghost" id="f-pdel" hidden>Hapus foto</button></div></div></div>'+
     '<div class="form-grid">'+
       '<label class="field"><span>SKU</span><div style="display:flex;gap:6px"><input id="f-sku" class="input mono" value="'+esc(P.sku||'')+'" placeholder="Kosongkan untuk otomatis" autocomplete="off"><button type="button" class="btn ghost" id="f-auto">Otomatis</button></div></label>'+
       '<label class="field"><span>Barcode</span><input id="f-bar" class="input mono" value="'+esc(P.barcode||'')+'" placeholder="Scan atau ketik" autocomplete="off"></label>'+
@@ -1009,6 +1170,19 @@ function productEditor(id){
     '<datalist id="dl-cat">'+[...new Set(CAT_DEFAULT.concat(cats()))].map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>'+
     '<datalist id="dl-unit"><option value="pcs"><option value="set"><option value="pasang"><option value="botol"><option value="liter"><option value="kotak"><option value="meter"><option value="unit"></datalist>';
     const g=i=>$('#'+i,b);
+    const showPhoto=()=>{
+      const bx=g('f-pbox');
+      bx.innerHTML=photo?'<img alt="Foto produk" src="'+photo+'">':'<span>Belum ada foto</span>';
+      g('f-pdel').hidden=!photo;
+    };
+    showPhoto();
+    g('f-pfile').onchange=async e=>{
+      const f=e.target.files&&e.target.files[0];if(!f)return;
+      try{photo=await photoCompress(f);showPhoto()}
+      catch(er){const el=g('f-err');el.textContent=msg(er);el.hidden=false}
+      e.target.value='';
+    };
+    g('f-pdel').onclick=()=>{photo='';showPhoto()};
     setMoney(g('f-buy'),P.buy);setMoney(g('f-sell'),P.sell);setMoney(g('f-whl'),P.wholesale);setMoney(g('f-min'),P.min);
     const marg=()=>{
       const bu=val(g('f-buy')),se=val(g('f-sell')),m=g('f-margin');
@@ -1037,6 +1211,7 @@ function productEditor(id){
       const doc={...(old||{}),sku,barcode,name,brand:g('f-brand').value.trim(),category,unit:g('f-unit').value.trim()||'pcs',rack:g('f-rack').value.trim(),
         buy:val(g('f-buy')),sell:val(g('f-sell')),wholesale:val(g('f-whl')),min:svc?0:val(g('f-min')),compat:g('f-compat').value.trim(),oem:g('f-oem').value.trim(),
         supplierId:g('f-sup').value,service:svc,active:g('f-act').checked,updated:Date.now()};
+      if(photo)doc.photo=photo;else delete doc.photo;
       if(!old){doc.opening=svc?0:val(g('f-open'));doc.created=Date.now()}
       bt.disabled=true;
       try{await put('products',id||('p'+uid()),doc);toast(old?'Produk diperbarui':'Produk ditambahkan','ok');a.close()}
