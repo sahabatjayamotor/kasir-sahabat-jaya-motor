@@ -464,6 +464,23 @@ h2{font-size:20px}h3{font-size:17px}
   .scanbtn{width:42px;padding:0;justify-content:center}.scanbtn span{display:none}
   .photobtn{right:52px}
 }
+
+.b-hello{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.b-hello h2{font-size:22px}
+.b-quick{display:flex;gap:8px;flex-wrap:wrap}
+.ledger small.up{color:var(--ok);font-weight:700}
+.ledger small.down{color:var(--bad);font-weight:700}
+.ledger strong{font-family:var(--fb);font-weight:800;font-size:26px;letter-spacing:-.02em}
+.mbars{display:flex;align-items:flex-end;gap:10px;height:190px;padding-top:6px}
+.mb{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px}
+.mb i{display:block;width:100%;max-width:44px;background:var(--tint);border-radius:6px 6px 2px 2px;min-height:0;box-shadow:inset 0 0 0 1px var(--line)}
+.mb.now i{background:var(--btn-bg);box-shadow:none}
+.mb .mv{font-size:11px;color:var(--ink3);font-weight:600;height:14px;white-space:nowrap}
+.mb .ml{font-size:12px;color:var(--ink2);font-weight:600}
+.mb .mt{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;min-height:0}
+@media(max-width:560px){#tabbar a{font-size:10px;padding-inline:2px}#tabbar svg.ic{width:19px;height:19px}.mbars{gap:5px}}
+a.btn{text-decoration:none}
+@media(max-width:560px){.ledger{grid-template-columns:repeat(2,minmax(0,1fr))}.ledger strong{font-size:18px;overflow-wrap:anywhere}.ledger>div{padding:12px}.ledger>div:last-child:nth-child(odd){grid-column:1/-1}}
 </style>
 
 <div id="app">
@@ -522,6 +539,7 @@ const pool=async(items,fn,n,onProg)=>{
   await Promise.all(Array.from({length:Math.min(n||4,items.length)},w));
 };
 const ICON={
+  beranda:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
   kasir:'<path d="M3 4h2l2.2 10.2a1 1 0 0 0 1 .8h8.6a1 1 0 0 0 1-.8L19 8H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
   produk:'<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
   stok:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 12.5 9 5 9-5"/><path d="m3 16.5 9 5 9-5"/>',
@@ -659,7 +677,7 @@ const RANK={kasir:1,manajer:2,pemilik:3},ROLEL={pemilik:'Pemilik',manajer:'Manaj
 const staffList=()=>[...S.staff.values()].filter(s=>s.active!==false).sort((a,b)=>(RANK[b.role]||0)-(RANK[a.role]||0)||String(a.name).localeCompare(String(b.name),'id'));
 const locked=()=>staffList().length>0;
 const eff=()=>!locked()?3:(SESSION?(RANK[SESSION.role]||0):0);
-const PAGE_MIN={kasir:1,produk:1,riwayat:1,stok:2,laporan:2,pengaturan:3};
+const PAGE_MIN={beranda:3,kasir:1,produk:1,riwayat:1,stok:2,laporan:2,pengaturan:3};
 const cashierName=()=>SESSION?SESSION.name:(lsGet('kasir-nama','')||'Kasir');
 const cashierId=()=>SESSION?SESSION.id:'';
 const PAYL={cash:'Tunai',transfer:'Transfer',qris:'QRIS',tempo:'Tempo',split:'Campuran',piutang:'Kurangi piutang'};
@@ -729,8 +747,8 @@ function chrome(){
 }
 
 /* ================= nav + router ================= */
-const NAV=[['kasir','Kasir'],['produk','Produk'],['stok','Stok'],['riwayat','Riwayat'],['laporan','Laporan'],['pengaturan','Pengaturan']];
-const TITLES={kasir:'Kasir',produk:'Produk & SKU',stok:'Stok & gudang',riwayat:'Riwayat penjualan',laporan:'Laporan',pengaturan:'Pengaturan'};
+const NAV=[['beranda','Beranda'],['kasir','Kasir'],['produk','Produk'],['stok','Stok'],['riwayat','Riwayat'],['laporan','Laporan'],['pengaturan','Pengaturan']];
+const TITLES={beranda:'Beranda pemilik',kasir:'Kasir',produk:'Produk & SKU',stok:'Stok & gudang',riwayat:'Riwayat penjualan',laporan:'Laporan',pengaturan:'Pengaturan'};
 function buildNav(){
   const L=NAV.filter(n=>PAGE_MIN[n[0]]<=Math.max(1,eff()));
   $('#navlinks').innerHTML=L.map(n=>'<a class="navlink" href="#'+n[0]+'" data-n="'+n[0]+'">'+ic(n[0])+'<span>'+n[1]+'</span></a>').join('');
@@ -739,7 +757,7 @@ function buildNav(){
 function route(){
   buildNav();
   const h=(location.hash||'').replace('#','');
-  const name=(VIEWS[h]&&PAGE_MIN[h]<=eff())?h:'kasir';
+  const name=(VIEWS[h]&&PAGE_MIN[h]<=eff())?h:((locked()&&eff()>=3)?'beranda':'kasir');
   $$('#navlinks a,#tabbar a').forEach(a=>a.classList.toggle('on',a.dataset.n===name));
   $('#title').textContent=TITLES[name];
   const root=$('#view');
@@ -1960,6 +1978,87 @@ function returnDialog(t,parentApi){
 let lpre='7';
 const short=n=>n>=1e6?(n/1e6).toFixed(n>=1e7?0:1).replace(/\.0$/,'')+' jt':(n>=1e3?Math.round(n/1e3)+' rb':String(Math.round(n)));
 const niceMax=m=>{if(m<=0)return 4;const p=Math.pow(10,Math.floor(Math.log10(m)));for(const s of [1,2,2.5,4,5,10]){if(s*p>=m)return s*p}return 10*p};
+
+/* ================= BERANDA PEMILIK ================= */
+VIEWS.beranda=function(root){
+  root.innerHTML='<div id="b-body"></div>';
+  const body=$('#b-body',root),DAY=864e5;
+  function draw(){
+    const now=Date.now(),t0=startOfDay(today()),y0=t0-DAY,d=new Date(),m0=new Date(d.getFullYear(),d.getMonth(),1).getTime();
+    const all=[...S.trx.values()];
+    const sales=all.filter(t=>t.type==='sale'&&!t.voided),rets=all.filter(t=>t.type==='return'&&!t.voided);
+    const agg=(a,b)=>{
+      let om=0,tax=0,hpp=0,n=0;
+      sales.filter(t=>t.ts>=a&&t.ts<b).forEach(t=>{n++;om+=+t.total||0;tax+=+t.tax||0;(t.lines||[]).forEach(l=>{hpp+=(+l.buy||0)*(+l.qty||0)})});
+      rets.filter(r=>r.ts>=a&&r.ts<b).forEach(r=>{om-=+r.refund||0;tax-=+r.tax||0;(r.lines||[]).forEach(l=>{hpp-=(+l.buy||0)*(+l.qty||0)})});
+      return {om,n,laba:om-tax-hpp};
+    };
+    const T=agg(t0,now+1),Ys=agg(y0,y0+(now-t0)+1),Yfull=agg(y0,t0),M=agg(m0,now+1);
+    const delta=(a,b)=>b>0?(()=>{const p=Math.round((a-b)/b*100);return '<small class="'+(p>=0?'up':'down')+'">'+(p>=0?'▲ ':'▼ ')+Math.abs(p)+'% dari kemarin (jam sama)</small>'})():'<small>Kemarin sampai jam ini: '+rp(b)+'</small>';
+    // 7 hari
+    const days=[];for(let i=6;i>=0;i--)days.push(dayKey(t0-i*DAY+3.6e6));
+    const sum={};days.forEach(k=>{sum[k]=0});
+    all.filter(t=>(t.type==='sale'||t.type==='return')&&!t.voided).forEach(t=>{const k=dayKey(t.ts);if(k in sum)sum[k]+=t.type==='sale'?(+t.total||0):-(+t.refund||0)});
+    const mx=Math.max(1,...days.map(k=>sum[k])),HR=['Min','Sen','Sel','Rab','Kam','Jum','Sab'];
+    const bars='<div class="mbars">'+days.map(k=>{const h=Math.round(sum[k]/mx*100),w=new Date(startOfDay(k)).getDay();
+      return '<div class="mb'+(k===today()?' now':'')+'" title="'+esc(fmtD(startOfDay(k)))+': '+esc(rp(sum[k]))+'"><span class="mv">'+(sum[k]?short(sum[k]):'')+'</span><div class="mt"><i style="height:'+Math.max(h,sum[k]>0?3:0)+'%"></i></div><span class="ml">'+HR[w]+'</span></div>'}).join('')+'</div>';
+    // stok
+    const low=[];let habis=0;
+    for(const p of S.products.values()){
+      if(p.service||p.active===false)continue;
+      const st=stockOf(p);if(st<=0)habis++;
+      if(st<=(+p.min||0))low.push({p,st});
+    }
+    low.sort((a,b)=>(a.st-(+a.p.min||0))-(b.st-(+b.p.min||0)));
+    // piutang per pelanggan
+    const deb=new Map();let piutang=0;
+    sales.filter(t=>t.method==='tempo'&&!t.settled).forEach(t=>{
+      const amt=(+t.total||0)-returnsOf(t.id).filter(r=>r.method==='piutang').reduce((a,r)=>a+(+r.refund||0),0);
+      if(amt<=0)return;piutang+=amt;
+      const k=(t.customer||'Tanpa nama').trim()||'Tanpa nama',o=deb.get(k)||{name:k,amt:0,first:t.ts,n:0};
+      o.amt+=amt;o.n++;if(t.ts<o.first)o.first=t.ts;deb.set(k,o);
+    });
+    const debs=[...deb.values()].sort((a,b)=>b.amt-a.amt);
+    // hari ini: terlaris, metode, batal/retur
+    const prod=new Map(),meth={};
+    sales.filter(t=>t.ts>=t0).forEach(t=>{
+      payParts(t).forEach(x=>{meth[x.m]=(meth[x.m]||0)+(+x.amt||0)});
+      (t.lines||[]).forEach(l=>{const k=l.pid||l.name,o=prod.get(k)||{name:l.name,qty:0};o.qty+=+l.qty||0;prod.set(k,o)});
+    });
+    const top=[...prod.values()].sort((a,b)=>b.qty-a.qty).slice(0,5),tmx=top.length?top[0].qty:1;
+    const voidN=all.filter(t=>t.type==='sale'&&t.voided&&t.ts>=t0).length;
+    const retToday=rets.filter(r=>r.ts>=t0);
+    const retAmt=retToday.reduce((a,r)=>a+(+r.refund||0),0);
+    let nilai=0,aktif=0;for(const p of S.products.values()){if(p.service||p.active===false)continue;aktif++;nilai+=Math.max(0,stockOf(p))*(+p.buy||0)}
+    const hr=d.getHours(),sapa=hr<11?'Selamat pagi':hr<15?'Selamat siang':hr<18?'Selamat sore':'Selamat malam';
+    const nm=SESSION?SESSION.name:'';
+    const dayAge=ts=>{const n=Math.floor((now-ts)/DAY);return n<=0?'hari ini':n+' hari'};
+    body.innerHTML=
+    '<div class="b-hello"><div><h2>'+sapa+(nm?', '+esc(nm):'')+'</h2><p class="muted">'+esc(fmtD(now))+' · ringkasan toko sampai saat ini</p></div>'+
+    '<div class="b-quick"><a class="btn ghost" href="#laporan">Laporan</a><a class="btn ghost" href="#stok">Stok</a><a class="btn ghost" href="#riwayat">Riwayat</a><a class="btn primary" href="#kasir">Buka kasir</a></div></div>'+
+    '<div class="ledger">'+
+      '<div><label>Penjualan hari ini</label><strong>'+rp(T.om)+'</strong>'+delta(T.om,Ys.om)+'</div>'+
+      '<div><label>Laba kotor hari ini</label><strong>'+rp(T.laba)+'</strong><small>'+num(T.n)+' nota'+(T.n?' · rata-rata '+rp(Math.round(T.om/T.n)):'')+'</small></div>'+
+      '<div><label>Bulan ini</label><strong>'+rp(M.om)+'</strong><small>laba kotor '+rp(M.laba)+'</small></div>'+
+      '<div><label>Piutang tempo</label><strong>'+rp(piutang)+'</strong><small>'+debs.length+' pelanggan belum lunas</small></div>'+
+      '<div><label>Stok perlu perhatian</label><strong>'+low.length+'</strong><small>'+habis+' produk habis</small></div>'+
+    '</div>'+
+    '<div class="cols">'+
+      '<section class="card"><h3>Penjualan 7 hari terakhir</h3>'+bars+'<p class="muted sm" style="margin-top:8px">Kemarin total '+rp(Yfull.om)+' · '+num(Yfull.n)+' nota</p></section>'+
+      '<section class="card"><h3>Terlaris hari ini</h3>'+(top.length?'<div class="hbars">'+top.map(x=>'<div class="hb"><span class="t">'+esc(x.name)+'</span><span class="v">'+num(x.qty)+' terjual</span><div class="track"><i style="width:'+Math.round(x.qty/tmx*100)+'%"></i></div></div>').join('')+'</div>':'<p class="muted">Belum ada penjualan hari ini.</p>')+'</section>'+
+      '<section class="card"><h3>Perlu dibeli / habis</h3>'+(low.length?'<div class="tablewrap"><table class="table"><thead><tr><th>Produk</th><th class="num">Stok</th><th class="num">Min</th></tr></thead><tbody>'+low.slice(0,6).map(x=>'<tr><td>'+esc(x.p.name)+'</td><td class="num">'+(x.st<=0?'<span class="badge bad">Habis</span>':num(x.st))+'</td><td class="num">'+num(+x.p.min||0)+'</td></tr>').join('')+'</tbody></table></div>'+(low.length>6?'<p class="muted sm" style="margin-top:8px">+ '+(low.length-6)+' produk lain di menu Laporan</p>':''):'<p class="muted">Semua stok aman.</p>')+'</section>'+
+      '<section class="card"><h3>Piutang pelanggan</h3>'+(debs.length?'<div class="tablewrap"><table class="table"><thead><tr><th>Pelanggan</th><th class="num">Sisa</th><th class="num">Sejak</th></tr></thead><tbody>'+debs.slice(0,6).map(x=>'<tr><td>'+esc(x.name)+'</td><td class="num">'+rp(x.amt)+'</td><td class="num">'+dayAge(x.first)+'</td></tr>').join('')+'</tbody></table></div>':'<p class="muted">Tidak ada piutang.</p>')+'</section>'+
+      '<section class="card"><h3>Pembayaran hari ini</h3>'+(Object.keys(meth).length?Object.keys(meth).map(k=>'<div class="rowline"><span>'+esc(PAYL[k]||k)+'</span><b>'+rp(meth[k])+'</b></div>').join(''):'<p class="muted">Belum ada pembayaran.</p>')+'</section>'+
+      '<section class="card"><h3>Perlu dicek</h3>'+
+        '<div class="rowline"><span>Nota dibatalkan hari ini</span><b>'+voidN+'</b></div>'+
+        '<div class="rowline"><span>Retur hari ini</span><b>'+retToday.length+(retAmt?' · '+rp(retAmt):'')+'</b></div>'+
+        '<div class="rowline"><span>Produk aktif</span><b>'+num(aktif)+'</b></div>'+
+        '<div class="rowline"><span>Nilai persediaan</span><b>'+rp(nilai)+'</b></div></section>'+
+    '</div>';
+  }
+  return {update(){draw()}};
+};
+
 VIEWS.laporan=function(root){
   root.innerHTML=
   '<div class="toolbar"><div class="seg" id="l-pre" style="max-width:520px"><button type="button" data-p="today">Hari ini</button><button type="button" data-p="7">7 hari</button><button type="button" data-p="30">30 hari</button><button type="button" data-p="month">Bulan ini</button><button type="button" data-p="all">Semua</button></div><span class="grow"></span><button type="button" class="btn ghost" id="l-exp">Ekspor penjualan (CSV)</button></div>'+
