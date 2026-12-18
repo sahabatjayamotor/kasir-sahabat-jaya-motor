@@ -448,6 +448,22 @@ h2{font-size:20px}h3{font-size:17px}
 .scan-msg.bad{background:linear-gradient(rgba(0,0,0,0),rgba(185,28,28,.95) 55%)}
 .scan-act{position:absolute;left:0;right:0;bottom:calc(88px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center}
 .scan-act .btn{background:#fff;color:#111;min-height:48px;padding:10px 22px;font-size:16px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+
+.searchbar .input{padding-right:190px}
+.photobtn{right:92px}
+.pshot-snap{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.pshot-frame{border-radius:14px}
+.pshot-panel{position:absolute;left:0;right:0;bottom:0;max-height:62vh;overflow:auto;background:var(--surface);color:var(--ink);border-radius:18px 18px 0 0;padding:14px 14px calc(14px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;box-shadow:0 -10px 30px rgba(0,0,0,.35)}
+.pshot-h{font-weight:700;font-size:13px;color:var(--ink2);padding:0 2px 4px}
+.pshot-msg{text-align:center;color:var(--ink2);font-weight:500}
+.pshot-row{display:flex;gap:10px}
+.pshot-row .btn{flex:1;justify-content:center}
+.pshot-res .ks{border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+@media(max-width:560px){
+  .searchbar .input{padding-right:104px}
+  .scanbtn{width:42px;padding:0;justify-content:center}.scanbtn span{display:none}
+  .photobtn{right:52px}
+}
 </style>
 
 <div id="app">
@@ -512,6 +528,7 @@ const ICON={
   riwayat:'<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/>',
   laporan:'<path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/>',
   pengaturan:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
+  kamera:'<path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/>',
   scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8v8M12 8v8M16 8v8"/>',
   cari:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>'
 };
@@ -828,6 +845,129 @@ function openScanner(onCode,opt){
   return close;
 }
 
+
+/* ================= cari produk dengan foto (cocokkan tampilan, tanpa server) ================= */
+const PF=new Map();
+function pfeat(src){
+  const N=48,c=document.createElement('canvas');c.width=c.height=N;
+  const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(src,0,0,N,N);
+  const d=cx.getImageData(0,0,N,N).data;
+  const hist=new Float32Array(28),grid=new Float32Array(48),gn=new Float32Array(16),thumb=new Float32Array(64);
+  let tr=0,tg=0,tb=0;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const i=(y*N+x)*4,r=d[i]/255,g=d[i+1]/255,b=d[i+2]/255;
+    const mx=Math.max(r,g,b),mn=Math.min(r,g,b),v=mx,s=mx?(mx-mn)/mx:0;
+    const nx=(x+.5)/N*2-1,ny=(y+.5)/N*2-1,w=Math.exp(-(nx*nx+ny*ny)/(2*.34*.34));
+    let bin;
+    if(s<.2||v<.15)bin=v<.2?0:v<.5?1:v<.8?2:3;
+    else{
+      const df=mx-mn;let h=mx===r?((g-b)/df)%6:mx===g?(b-r)/df+2:(r-g)/df+4;h=(h*60+360)%360;
+      bin=4+(Math.floor(h/30)%12)*2+(s<.55?0:1);
+    }
+    hist[bin]+=w;
+    const gi=Math.floor(y/12)*4+Math.floor(x/12);
+    grid[gi*3]+=r;grid[gi*3+1]+=g;grid[gi*3+2]+=b;gn[gi]++;
+    thumb[Math.floor(y/6)*8+Math.floor(x/6)]+=(.3*r+.59*g+.11*b)/36;
+    tr+=r;tg+=g;tb+=b;
+  }
+  const M=N*N;tr/=M;tg/=M;tb/=M;
+  const lum=.3*tr+.59*tg+.11*tb+.05;
+  for(let k=0;k<16;k++){grid[k*3]=(grid[k*3]/gn[k]-tr)/lum;grid[k*3+1]=(grid[k*3+1]/gn[k]-tg)/lum;grid[k*3+2]=(grid[k*3+2]/gn[k]-tb)/lum}
+  let sm=0;for(let k=0;k<28;k++)sm+=hist[k];for(let k=0;k<28;k++)hist[k]=Math.sqrt(hist[k]/(sm||1));
+  let mt=0;for(let k=0;k<64;k++)mt+=thumb[k];mt/=64;for(let k=0;k<64;k++)thumb[k]-=mt;
+  const nrm=a=>{let q=0;for(let k=0;k<a.length;k++)q+=a[k]*a[k];q=Math.sqrt(q)||1;for(let k=0;k<a.length;k++)a[k]/=q;return a};
+  return {h:nrm(hist),g:nrm(grid),t:nrm(thumb)};
+}
+function psim(a,b){
+  const dot=(x,y)=>{let q=0;for(let k=0;k<x.length;k++)q+=x[k]*y[k];return q};
+  return .45*dot(a.h,b.h)+.35*dot(a.g,b.g)+.2*dot(a.t,b.t);
+}
+function pimg(url){
+  return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('foto rusak'));im.src=url});
+}
+async function pfReady(list,onProg){
+  let n=0;
+  for(const p of list){
+    const key=p.photo.length+':'+p.photo.slice(-32);
+    const c=PF.get(p.id);
+    if(!c||c.key!==key){try{PF.set(p.id,{key,f:pfeat(await pimg(p.photo))})}catch(e){PF.delete(p.id)}}
+    if(++n%10===0){onProg&&onProg(n,list.length);await new Promise(r=>setTimeout(r,0))}
+  }
+}
+function pfRank(list,canvas,k){
+  const q=pfeat(canvas),out=[];
+  for(const p of list){const c=PF.get(p.id);if(c)out.push({p,s:psim(q,c.f)})}
+  out.sort((a,b)=>b.s-a.s);return out.slice(0,k||4);
+}
+window.__pf={pfeat,psim};
+function openPhotoSearch(onPick){
+  const el=document.createElement('div');el.className='scan pshot';
+  el.innerHTML='<video class="scan-v" playsinline muted></video><canvas class="pshot-snap" hidden></canvas><div class="scan-frame pshot-frame"></div>'+
+    '<div class="scan-top"><b>Foto barang di dalam kotak</b><button type="button" class="btn sm" id="ps-x">Selesai</button></div>'+
+    '<div class="pshot-panel"><div class="pshot-res" id="ps-r" hidden></div><div class="pshot-msg" id="ps-m">Menyalakan kamera…</div>'+
+    '<div class="pshot-row"><label class="btn ghost" style="cursor:pointer">Dari galeri<input id="ps-f" type="file" accept="image/*" hidden></label><button type="button" class="btn primary" id="ps-go">Ambil foto</button></div></div>';
+  document.body.appendChild(el);
+  const v=$('video',el),snap=$('.pshot-snap',el),frame=$('.pshot-frame',el),res=$('#ps-r',el),msg=$('#ps-m',el),go=$('#ps-go',el);
+  let stream=null,stop=false,shot=false;
+  const close=()=>{stop=true;if(stream)stream.getTracks().forEach(t=>t.stop());el.remove();window.removeEventListener('hashchange',close)};
+  window.addEventListener('hashchange',close);
+  $('#ps-x',el).onclick=close;
+  const list=()=>activeProds().filter(p=>p.photo);
+  const live=()=>{shot=false;snap.hidden=true;v.hidden=false;frame.hidden=false;res.hidden=true;go.textContent='Ambil foto';msg.textContent='Letakkan barang di tengah kotak, lalu ambil foto.';msg.hidden=false;try{v.play()}catch(e){}};
+  const sizeFrame=()=>{
+    const W=el.clientWidth,H=el.clientHeight,vw=v.videoWidth,vh=v.videoHeight;if(!vw||!vh)return;
+    const sc=Math.max(W/vw,H/vh),side=.8*Math.min(vw,vh)*sc;
+    frame.style.width=frame.style.height=Math.min(side,W-24,H*.5)+'px';
+  };
+  async function analyse(canvas){
+    const L=list();
+    if(!L.length){msg.textContent='Belum ada produk yang punya foto. Tambahkan foto produk di menu Produk dulu.';return}
+    msg.textContent='Mencocokkan…';
+    await pfReady(L,(n,t)=>{msg.textContent='Menyiapkan foto produk… '+n+'/'+t});
+    const top=pfRank(L,canvas,4);
+    msg.hidden=true;res.hidden=false;
+    res.innerHTML='<div class="pshot-h">Barang yang paling mirip — ketuk yang benar</div>'+top.map((r,i)=>{
+      const p=r.p,st=stockOf(p),price=(cart.mode==='wholesale'&&+p.wholesale>0)?+p.wholesale:(+p.sell||0);
+      return '<button type="button" class="ks" data-id="'+esc(p.id)+'"><span class="ks-th" style="--h:'+hueOf(p)+'"><img alt="" src="'+esc(p.photo)+'"></span>'+
+        '<span class="sn"><b>'+esc(p.name)+'</b><small>'+(i===0?'Paling mirip · ':'')+esc(p.sku)+'</small></span>'+
+        '<span class="ks-r"><b>'+rp(price)+'</b><small>'+(p.service?'Jasa':(st<=0?'Habis':'Stok '+num(st)))+'</small></span></button>';
+    }).join('');
+    go.textContent='Foto ulang';
+  }
+  res.addEventListener('click',e=>{
+    const b=e.target.closest('.ks');if(!b)return;
+    const p=S.products.get(b.dataset.id);if(!p)return;
+    onPick(p);live();msg.textContent='Ditambahkan: '+p.name+'. Foto barang berikutnya atau tekan Selesai.';
+  });
+  go.onclick=()=>{
+    if(shot){live();return}
+    if(!v.videoWidth){return}
+    const side=Math.round(.8*Math.min(v.videoWidth,v.videoHeight)),sx=(v.videoWidth-side)/2,sy=(v.videoHeight-side)/2;
+    snap.width=snap.height=320;snap.getContext('2d').drawImage(v,sx,sy,side,side,0,0,320,320);
+    shot=true;v.pause();analyse(snap);
+  };
+  $('#ps-f',el).onchange=async e=>{
+    const f=e.target.files&&e.target.files[0];if(!f)return;e.target.value='';
+    try{
+      const im=await pimg(URL.createObjectURL(f)),m=Math.min(im.naturalWidth,im.naturalHeight);
+      snap.width=snap.height=320;snap.getContext('2d').drawImage(im,(im.naturalWidth-m)/2,(im.naturalHeight-m)/2,m,m,0,0,320,320);
+      shot=true;v.pause();analyse(snap);
+    }catch(er){msg.textContent='Foto tidak bisa dibaca.'}
+  };
+  (async()=>{
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg.textContent='Kamera tidak didukung. Pakai tombol "Dari galeri".';return}
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+      if(stop){stream.getTracks().forEach(t=>t.stop());return}
+      v.srcObject=stream;await v.play();sizeFrame();v.addEventListener('loadedmetadata',sizeFrame);
+      live();pfReady(list());
+    }catch(e){
+      const n=e&&e.name;
+      msg.textContent=(n==='NotAllowedError'||n==='SecurityError')?'Izin kamera ditolak. Izinkan kamera di pengaturan browser, atau pakai "Dari galeri".':'Kamera tidak bisa dinyalakan. Pakai "Dari galeri".';
+    }
+  })();
+}
+
 /* ================= shared pieces ================= */
 function picker(input,list,onPick){
   const render=()=>{
@@ -946,7 +1086,7 @@ VIEWS.kasir=function(root){
   '<div class="notice" id="knote" hidden><span>Aplikasi belum dikunci. Siapa saja yang membukanya bisa mengubah harga dan stok.</span><a href="#pengaturan">Buat PIN pemilik</a></div>'+
   '<div class="pos">'+
    '<section class="pos-left">'+
-    '<div class="searchbar"><input id="kq" class="input big" type="search" placeholder="Scan barcode atau cari produk…" autocomplete="off" inputmode="search"><button type="button" class="scanbtn" id="kscan" aria-label="Scan barcode dengan kamera">'+ic('scan')+'<span>Scan</span></button><div class="sugs ksugs" id="ksug" hidden></div></div>'+
+    '<div class="searchbar"><input id="kq" class="input big" type="search" placeholder="Scan barcode atau cari produk…" autocomplete="off" inputmode="search"><button type="button" class="scanbtn photobtn" id="kphoto" aria-label="Cari produk dengan foto">'+ic('kamera')+'<span>Foto</span></button><button type="button" class="scanbtn" id="kscan" aria-label="Scan barcode dengan kamera">'+ic('scan')+'<span>Scan</span></button><div class="sugs ksugs" id="ksug" hidden></div></div>'+
     '<div class="chips" id="kchips"></div>'+
     '<div class="pgrid" id="kgrid"></div>'+
     '<div id="kmore"></div>'+
@@ -1157,6 +1297,7 @@ VIEWS.kasir=function(root){
   q.addEventListener('blur',()=>setTimeout(()=>{ksug.hidden=true},180));
   ksug.addEventListener('mousedown',e=>e.preventDefault());
   ksug.addEventListener('click',e=>{const b=e.target.closest('.ks');if(b){const p=S.products.get(b.dataset.id);if(p)pickSug(p)}});
+  g('kphoto').onclick=()=>openPhotoSearch(p=>addTo(p));
   g('kscan').onclick=()=>openScanner(code=>{
     const p=exactMatch(activeProds(),code);
     if(!p){
