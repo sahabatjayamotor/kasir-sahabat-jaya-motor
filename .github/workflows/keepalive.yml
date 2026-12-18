@@ -1,0 +1,17 @@
+name: Jaga Supabase tetap aktif
+
+on:
+  schedule:
+    - cron: '17 3 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Panggil API Supabase
+        run: |
+          code=$(curl -sS -o /dev/null -w "%{http_code}" --max-time 30 \
+            "https://efrriludplbsqtvielag.supabase.co/rest/v1/docs?select=id&limit=1" \
+            -H "apikey: sb_publishable_AeQZteOagRL1wE3WSRdd4w_W2mZ0HBK")
+          echo "Balasan server: $code"
