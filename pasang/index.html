@@ -52,10 +52,17 @@ function say(t){info.innerHTML=t;info.hidden=false}
 if(std){btn.hidden=true;say('Aplikasi sudah terpasang di HP ini.')}
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();dp=e});
 window.addEventListener('appinstalled',function(){btn.hidden=true;say('Berhasil dipasang. Buka dari ikon di layar utama HP.')});
+var inapp=/FBAN|FBAV|Instagram|Line\/|WhatsApp|MicroMessenger|TikTok|; wv\)|Version\/[\d.]+ Chrome\/[\d.]+ Mobile.*Safari.*(?:FB|Messenger)/i.test(ua);
+var url=location.href,intent='intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;end';
+function chromeMsg(){
+  say('<b>Halaman ini dibuka di dalam aplikasi lain (mis. WhatsApp), sehingga HP tidak bisa memasang aplikasi dari sini.</b><br>Buka di Chrome dulu: <a href="'+intent+'" style="color:#f5b800;font-weight:700">Buka di Chrome</a>.<br>Kalau tidak berhasil, tekan titik tiga di pojok kanan atas lalu pilih <b>Buka di browser</b> / <b>Buka di Chrome</b>, atau salin link ini dan tempel di Chrome:<br><input readonly value="'+url+'" style="width:100%;box-sizing:border-box;margin-top:8px;padding:10px;border-radius:8px;border:1px solid #444;background:#14161a;color:#f1efe9" onclick="this.select()">');
+}
+if(inapp&&!ios)chromeMsg();
 btn.onclick=function(){
+  if(inapp&&!ios){chromeMsg();info.scrollIntoView({behavior:'smooth'});return}
   if(dp){dp.prompt();dp.userChoice.then(function(c){dp=null;if(c.outcome!=='accepted')say('Pemasangan dibatalkan. Tekan tombol lagi bila ingin memasang.')});return}
   if(ios){say('Di iPhone: tekan tombol <b>Bagikan</b> (kotak dengan panah ke atas) di Safari, pilih <b>Tambah ke Layar Utama</b>, lalu <b>Tambah</b>. Harus memakai Safari.');return}
-  say('Tekan titik tiga di pojok kanan atas Chrome, lalu pilih <b>Instal aplikasi</b> (atau <b>Tambahkan ke layar utama</b>). Kalau pilihan itu belum muncul, tunggu beberapa detik atau buka halaman ini di Chrome, bukan di dalam aplikasi lain.');
+  info.scrollIntoView({behavior:'smooth'});say('Tekan titik tiga di pojok kanan atas Chrome, lalu pilih <b>Instal aplikasi</b> (atau <b>Tambahkan ke layar utama</b>). Kalau pilihan itu belum muncul, tunggu beberapa detik atau buka halaman ini di Chrome, bukan di dalam aplikasi lain.');
 };
 if('serviceWorker' in navigator)navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(function(){});
 </script></body></html>
