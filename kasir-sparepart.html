@@ -2249,7 +2249,7 @@ VIEWS.pengaturan=function(root){
     '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" id="m-sadd">+ Tambah staf</button><button type="button" class="btn ghost" id="m-lockn">Kunci sekarang</button></div>'+
     '<label class="field" style="max-width:280px"><span>Kunci otomatis saat didiamkan (menit)</span><input id="m-lockm" class="input" inputmode="numeric" placeholder="0 = nonaktif" autocomplete="off"></label>'+
     '<p class="hint">Pemilik: semua menu. Manajer: kasir, produk, stok, riwayat, laporan. Kasir: kasir, daftar produk tanpa harga beli, dan nota miliknya hari ini. Pembatalan nota perlu PIN manajer atau pemilik.</p></section>'+
-  (S.cloudUser?'<section class="card"><h3>Akun cloud</h3><p class="hint" style="margin:0">Masuk sebagai <b id="m-email"></b>. Data toko tersimpan online dan terpisah dari akun lain.</p><div><button type="button" class="btn ghost" id="m-out">Keluar dari akun</button></div></section>':'')+
+  (S.cloudUser?'<section class="card"><h3>Akun cloud</h3><p class="hint" style="margin:0">Masuk sebagai <b id="m-email"></b>. Data toko tersimpan online dan terpisah dari akun lain.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" id="m-pw">Ganti sandi</button><button type="button" class="btn ghost" id="m-out">Keluar dari akun</button></div></section>':'')+
   '<section class="card"><h3>Perangkat ini</h3><label class="field" id="m-cashf"><span>Nama kasir (tercetak di struk, jika belum ada akun staf)</span><input id="m-cash" class="input" autocomplete="off" placeholder="mis. Rina"></label>'+
     '<h3 style="margin-top:6px">Data &amp; cadangan</h3><div class="stack" id="m-data"></div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn ghost" id="m-bk">Unduh cadangan (JSON)</button><button type="button" class="btn ghost" id="m-rs">Pulihkan dari cadangan</button><button type="button" class="btn ghost" id="m-demo" hidden>Hapus data contoh</button></div></section></div>';
@@ -2257,7 +2257,7 @@ VIEWS.pengaturan=function(root){
   g('m-name').value=M.shopName||'';g('m-addr').value=M.address||'';g('m-tel').value=M.phone||'';g('m-paper').value=String(M.paper||58);g('m-foot').value=M.footer||'';
   g('m-tax').value=M.taxRate?String(M.taxRate):'';g('m-low').value=M.lowDefault||3;g('m-neg').checked=!!M.allowNegative;g('m-cash').value=lsGet('kasir-nama','');
   g('m-lockm').value=M.lockMin==null?10:M.lockMin;
-  if(S.cloudUser){g('m-email').textContent=S.cloudUser;g('m-out').onclick=async()=>{
+  if(S.cloudUser){g('m-email').textContent=S.cloudUser;g('m-pw').onclick=()=>changePassword();g('m-out').onclick=async()=>{
     const n=(DB&&DB.pendingCount)?DB.pendingCount():0;
     if(await ask(n?('Masih ada '+n+' perubahan yang belum terkirim ke cloud. Jika keluar sekarang, perubahan itu hilang. Tetap keluar?'):'Keluar dari akun? Anda perlu masuk lagi untuk membuka data.','Keluar',true))cloudSignOut();
   }}
@@ -2338,6 +2338,10 @@ const cloudErr=e=>{
   if(/valid email|invalid email|unable to validate email/i.test(m))return 'Alamat email tidak valid.';
   if(e&&(e.status===429||/rate limit|too many/i.test(m)))return 'Terlalu sering mencoba. Tunggu beberapa menit.';
   if(/signups? (not allowed|are disabled)|signup is disabled/i.test(m))return 'Pendaftaran akun baru sedang dinonaktifkan.';
+  if(/different from the old password|same.*password/i.test(m))return 'Sandi baru harus berbeda dari sandi lama.';
+  if(/reauthenticat/i.test(m))return 'Demi keamanan, keluar dari akun lalu masuk lagi, kemudian ganti sandi.';
+  if(/error sending|sending (recovery|reset)|smtp|not authorized/i.test(m))return 'Email gagal dikirim dari server. Hubungi pengelola aplikasi.';
+  if(/expired|jwt|session.*(missing|not found)|otp|invalid.*token|token.*invalid/i.test(m))return 'Link sudah kedaluwarsa atau sudah dipakai. Minta link baru lewat "Lupa sandi?".';
   return m||'Terjadi kesalahan.';
 };
 async function gotrue(path,body){
@@ -2345,6 +2349,31 @@ async function gotrue(path,body){
   let j={};try{j=await r.json()}catch(e){}
   if(!r.ok){const e=new Error(j.error_description||j.msg||j.message||('Kesalahan '+r.status));e.status=r.status;throw e}
   return j;
+}
+async function gotrueAs(method,path,token,body){
+  const r=await fetch(CLOUD.url+'/auth/v1/'+path,{method,headers:{apikey:CLOUD.key,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok){const e=new Error(j.error_description||j.msg||j.message||('Kesalahan '+r.status));e.status=r.status;throw e}
+  return j;
+}
+/* Alamat aplikasi untuk link di email (folder index.html, juga saat dibuka di dalam iframe) */
+function appBase(){
+  let href=location.href;
+  try{if(window.top!==window&&window.top.location.origin===location.origin)href=window.top.location.href}catch(e){}
+  return new URL('./',href).href;
+}
+/* Data dari link email Supabase: #access_token=...&type=recovery atau #error=... */
+function takeAuthHash(){
+  const read=w=>{try{return (w.location.hash||'').replace(/^#/,'')}catch(e){return ''}};
+  let h=read(window),w=window;
+  if(!/access_token=|error=/.test(h)&&window.parent!==window){const ph=read(window.parent);if(/access_token=|error=/.test(ph)){h=ph;w=window.parent}}
+  if(!/access_token=|error=/.test(h))return null;
+  try{w.history.replaceState(null,'',w.location.pathname+w.location.search)}catch(e){}
+  const o={};new URLSearchParams(h).forEach((v,k)=>{o[k]=v});
+  return o;
+}
+async function sendResetLink(email){
+  return gotrue('recover?redirect_to='+encodeURIComponent(appBase()),{email});
 }
 function saveSess(j){
   CSESS={access_token:j.access_token,refresh_token:j.refresh_token,expires_at:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600),user:{id:j.user.id,email:j.user.email}};
@@ -2486,7 +2515,7 @@ function cloudSignOut(){
   needLogin();
 }
 
-function authScreen(){
+function authScreen(first){
   return new Promise(resolve=>{
     const el=document.createElement('div');el.className='lock';el.id='cauth';
     el.innerHTML='<div class="lock-box"><div class="brand-mark" aria-hidden="true" style="width:56px;height:56px;font-size:22px">'+esc((S.meta.shopName||'SJM').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase())+'</div>'+
@@ -2494,30 +2523,42 @@ function authScreen(){
       '<p class="muted" id="ca-sub">Masuk dengan email supaya data toko tersimpan di cloud dan bisa dibuka dari HP mana pun.</p>'+
       '<form id="ca-form" style="width:100%;display:flex;flex-direction:column;gap:12px;text-align:left" novalidate>'+
       '<label class="field"><span>Email</span><input id="ca-email" class="input" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false"></label>'+
-      '<label class="field"><span>Kata sandi</span><input id="ca-pass" class="input" type="password" autocomplete="current-password"></label>'+
+      '<label class="field" id="ca-passf"><span>Kata sandi</span><input id="ca-pass" class="input" type="password" autocomplete="current-password"></label>'+
       '<p id="ca-msg" role="alert" style="min-height:1.3em;margin:0;font-size:14px"></p>'+
       '<button class="btn amber xl" id="ca-go" type="submit">Masuk</button></form>'+
+      '<button class="btn ghost sm" id="ca-forgot" type="button">Lupa sandi?</button>'+
       '<button class="btn ghost" id="ca-switch" type="button">Belum punya akun? Daftar</button>'+
       '<button class="btn ghost sm" id="ca-local" type="button">Pakai mode lokal (tanpa cloud)</button></div>';
     document.body.appendChild(el);
     const g=id=>$('#'+id,el);
-    let up=false;
+    let up=false,lupa=false;
     const say=(t,good)=>{const m=g('ca-msg');m.textContent=t||'';m.style.color=good?'var(--ok)':'var(--bad)'};
-    const mode=u=>{
-      up=u;
-      g('ca-title').textContent=up?'Daftar akun':'Masuk';
-      g('ca-go').textContent=up?'Daftar':'Masuk';
-      g('ca-switch').textContent=up?'Sudah punya akun? Masuk':'Belum punya akun? Daftar';
+    const mode=(u,l)=>{
+      up=!!u;lupa=!!l;
+      g('ca-title').textContent=lupa?'Lupa sandi':up?'Daftar akun':'Masuk';
+      g('ca-go').textContent=lupa?'Kirim link sandi baru':up?'Daftar':'Masuk';
+      g('ca-switch').textContent=(up||lupa)?'Sudah punya akun? Masuk':'Belum punya akun? Daftar';
+      g('ca-passf').hidden=lupa;
+      g('ca-forgot').hidden=up||lupa;
       g('ca-pass').autocomplete=up?'new-password':'current-password';
-      g('ca-sub').textContent=up?'Buat akun untuk toko Anda. Data tiap akun terpisah dan tidak bisa dilihat akun lain.':'Masuk dengan email supaya data toko tersimpan di cloud dan bisa dibuka dari HP mana pun.';
+      g('ca-sub').textContent=lupa?'Isi email akun toko. Link untuk membuat sandi baru akan dikirim ke email itu.':up?'Buat akun untuk toko Anda. Data tiap akun terpisah dan tidak bisa dilihat akun lain.':'Masuk dengan email supaya data toko tersimpan di cloud dan bisa dibuka dari HP mana pun.';
       say('');
     };
-    g('ca-switch').onclick=()=>mode(!up);
+    g('ca-switch').onclick=()=>mode((up||lupa)?false:true,false);
+    g('ca-forgot').onclick=()=>{mode(false,true);g('ca-email').focus()};
     g('ca-local').onclick=()=>{el.remove();resolve('local')};
     g('ca-form').onsubmit=async ev=>{
       ev.preventDefault();
       const email=g('ca-email').value.trim(),pass=g('ca-pass').value;
       if(!/^\S+@\S+\.\S+$/.test(email)){say('Isi alamat email yang benar.');return}
+      if(lupa){
+        const go=g('ca-go');go.disabled=true;say('Mengirim…',true);
+        try{
+          await sendResetLink(email);
+          say('Kalau email ini terdaftar, link sandi baru sudah dikirim ke '+email+'. Buka emailnya lalu tekan link itu. Cek juga folder Spam.',true);
+        }catch(e){say(cloudErr(e))}
+        go.disabled=false;return;
+      }
       if(pass.length<6){say('Kata sandi minimal 6 karakter.');return}
       const go=g('ca-go');go.disabled=true;say('Memproses…',true);
       try{
@@ -2532,14 +2573,106 @@ function authScreen(){
       }catch(e){say(cloudErr(e))}
       go.disabled=false;
     };
+    if(first&&first.msg)say(first.msg,first.good);
     setTimeout(()=>g('ca-email').focus(),50);
   });
 }
 
+/* Layar "Buat sandi baru" setelah pemilik membuka link dari email */
+function newPassScreen(h){
+  return new Promise(resolve=>{
+    const el=document.createElement('div');el.className='lock';el.id='cnewpass';
+    el.innerHTML='<div class="lock-box"><h1>Buat sandi baru</h1>'+
+      '<p class="muted" id="np-sub">Memeriksa link…</p>'+
+      '<form id="np-form" style="width:100%;display:flex;flex-direction:column;gap:12px;text-align:left" novalidate hidden>'+
+      '<input type="email" id="np-user" autocomplete="username" hidden>'+
+      '<label class="field"><span>Sandi baru</span><input id="np-pass" class="input" type="password" autocomplete="new-password"></label>'+
+      '<label class="field"><span>Ulangi sandi baru</span><input id="np-pass2" class="input" type="password" autocomplete="new-password"></label>'+
+      '<label class="check"><input type="checkbox" id="np-others"> Keluarkan akun ini dari HP dan komputer lain</label>'+
+      '<p id="np-msg" role="alert" style="min-height:1.3em;margin:0;font-size:14px"></p>'+
+      '<button class="btn amber xl" id="np-go" type="submit">Simpan sandi baru</button></form>'+
+      '<button class="btn ghost" id="np-back" type="button">Kembali ke Masuk</button></div>';
+    document.body.appendChild(el);
+    const g=id=>$('#'+id,el);
+    const say=(t,good)=>{const m=g('np-msg');m.textContent=t||'';m.style.color=good?'var(--ok)':'var(--bad)'};
+    let user=null;
+    const done=r=>{el.remove();resolve(r)};
+    g('np-back').onclick=()=>done({msg:''});
+    (async()=>{
+      try{
+        user=await gotrueAs('GET','user',h.access_token);
+        if(!user||!user.id)throw new Error('session missing');
+        g('np-sub').textContent='Untuk akun '+(user.email||'')+'. Minimal 6 karakter.';
+        g('np-user').value=user.email||'';
+        g('np-form').hidden=false;
+        setTimeout(()=>g('np-pass').focus(),50);
+      }catch(e){
+        done({msg:e&&e.name==='TypeError'?cloudErr(e):'Link sudah kedaluwarsa atau sudah dipakai. Minta link baru lewat "Lupa sandi?".'});
+      }
+    })();
+    g('np-form').onsubmit=async ev=>{
+      ev.preventDefault();
+      const p1=g('np-pass').value,p2=g('np-pass2').value;
+      if(p1.length<6){say('Sandi minimal 6 karakter.');return}
+      if(p1!==p2){say('Kedua sandi belum sama.');return}
+      const go=g('np-go');go.disabled=true;say('Menyimpan…',true);
+      try{
+        const u=await gotrueAs('PUT','user',h.access_token,{password:p1});
+        if(g('np-others').checked){try{await gotrueAs('POST','logout?scope=others',h.access_token)}catch(e){console.warn('Gagal keluarkan perangkat lain',e)}}
+        const exp=+h.expires_at||(Math.floor(Date.now()/1000)+(+h.expires_in||3600));
+        saveSess({access_token:h.access_token,refresh_token:h.refresh_token,expires_at:exp,user:(u&&u.id)?u:user});
+        done({ok:true});return;
+      }catch(e){say(cloudErr(e))}
+      go.disabled=false;
+    };
+  });
+}
+
+/* Ganti sandi akun cloud dari menu Pengaturan (perlu sandi lama) */
+function changePassword(){
+  modal({title:'Ganti sandi akun',lock:true,build:b=>{
+    b.innerHTML='<form id="cp-form" class="stack" novalidate onsubmit="return false">'+
+      '<p class="hint" style="margin:0">Akun: <b id="cp-email"></b></p>'+
+      '<input type="email" id="cp-user" autocomplete="username" hidden>'+
+      '<label class="field"><span>Sandi lama</span><input id="cp-old" class="input" type="password" autocomplete="current-password"></label>'+
+      '<label class="field"><span>Sandi baru (minimal 6 karakter)</span><input id="cp-new" class="input" type="password" autocomplete="new-password"></label>'+
+      '<label class="field"><span>Ulangi sandi baru</span><input id="cp-new2" class="input" type="password" autocomplete="new-password"></label>'+
+      '<label class="check"><input type="checkbox" id="cp-others"> Keluarkan akun ini dari HP dan komputer lain</label>'+
+      '<div class="hint bad" id="cp-err" hidden></div>'+
+      '<p class="hint" style="margin:0">Lupa sandi lama? Keluar dari akun, lalu tekan "Lupa sandi?" di layar Masuk.</p></form>';
+    $('#cp-email',b).textContent=S.cloudUser||'';$('#cp-user',b).value=S.cloudUser||'';
+  },footer:[{label:'Batal',cls:'ghost',fn:a=>a.close()},{label:'Simpan sandi baru',cls:'primary',fn:async(a,bt)=>{
+    const b=a.body,err=t=>{const e=$('#cp-err',b);e.textContent=t||'';e.hidden=!t};
+    const old=$('#cp-old',b).value,p1=$('#cp-new',b).value,p2=$('#cp-new2',b).value;
+    if(!old){err('Isi sandi lama.');return}
+    if(p1.length<6){err('Sandi baru minimal 6 karakter.');return}
+    if(p1!==p2){err('Kedua sandi baru belum sama.');return}
+    if(p1===old){err('Sandi baru harus berbeda dari sandi lama.');return}
+    err('');bt.disabled=true;
+    try{
+      let j;
+      try{j=await gotrue('token?grant_type=password',{email:S.cloudUser,password:old})}
+      catch(e){if(/invalid login/i.test(String(e&&e.message)))throw new Error('Sandi lama salah.');throw e}
+      await gotrueAs('PUT','user',j.access_token,{password:p1});
+      if($('#cp-others',b).checked){try{await gotrueAs('POST','logout?scope=others',j.access_token)}catch(e){console.warn('Gagal keluarkan perangkat lain',e)}}
+      saveSess(j);
+      a.close();toast('Sandi berhasil diganti','ok');return;
+    }catch(e){err(e&&e.message==='Sandi lama salah.'?e.message:cloudErr(e))}
+    bt.disabled=false;
+  }}]});
+}
+
 async function cloudBoot(){
+  let first=null;
+  const h=takeAuthHash();
+  if(h&&h.error)first={msg:/expired|invalid/i.test(h.error_code||h.error_description||'')?'Link sudah kedaluwarsa atau sudah dipakai. Minta link baru lewat "Lupa sandi?".':cloudErr(new Error(h.error_description||h.error))};
+  else if(h&&h.type==='recovery'&&h.access_token&&h.refresh_token){
+    const r=await newPassScreen(h);
+    if(r&&r.ok)setTimeout(()=>toast('Sandi baru tersimpan','ok'),300);else first=r;
+  }
   try{CSESS=JSON.parse(localStorage.getItem(CS_KEY)||'null')}catch(e){CSESS=null}
   if(CSESS&&!(CSESS.user&&CSESS.user.id&&CSESS.refresh_token))CSESS=null;
-  if(!CSESS){const r=await authScreen();if(r==='local')return false}
+  if(!CSESS){const r=await authScreen(first);if(r==='local')return false}
   DB=makeCloud();S.mode='cloud';S.cloudUser=CSESS.user.email;
   startSubs();DB.start();
   setTimeout(()=>{if(!ready()){S.slow=true;chrome()}},10000);
